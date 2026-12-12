@@ -14,11 +14,14 @@ export async function POST(request: Request) {
     if (!identifier || !password) return NextResponse.json({ error: "أدخل اسم المستخدم أو البريد وكلمة المرور." }, { status: 400 });
     let email = identifier;
     if (!identifier.includes("@")) {
+      // "1001", "١٠٠١" and "ko1001" all mean the same trainee.
+      const digits = identifier.replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660));
+      const username = /^\d{3,}$/.test(digits) ? `ko${digits}` : digits;
       // Trainees sign in with a short username and a 6-digit PIN.
       const pin = password.trim().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660));
-      if (!isTraineeUsername(identifier) || !/^\d{6}$/.test(pin)) return NextResponse.json({ error: "اسم المستخدم أو الرمز غير صحيح." }, { status: 401 });
-      email = traineeEmail(identifier);
-      password = traineePassword(identifier, pin);
+      if (!isTraineeUsername(username) || !/^\d{6}$/.test(pin)) return NextResponse.json({ error: "اسم المستخدم أو الرمز غير صحيح." }, { status: 401 });
+      email = traineeEmail(username);
+      password = traineePassword(username, pin);
     }
     const login = await signInWithPassword(email, password);
     if (!login.ok) return NextResponse.json({ error: "بيانات الدخول غير صحيحة أو الحساب غير مفعّل." }, { status: 401 });

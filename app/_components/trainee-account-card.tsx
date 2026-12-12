@@ -64,7 +64,7 @@ export function TraineeAccountCard({ memberId, name }: { memberId: string; name:
       <h3>{name}</h3>
       <div className="qr-box" dangerouslySetInnerHTML={{ __html: account.qr }} />
       {account.username && <p dir="ltr">{account.username}{issued ? ` · ${issued.pin}` : ""}</p>}
-      <small>KO Fighters · كود الحضور</small>
+      <small>نادي KO · كود الحضور</small>
     </div>
   </article>;
 }

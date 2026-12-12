@@ -117,8 +117,8 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
         : <><label>من<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
           <label>إلى<input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
           <button className="secondary-button" onClick={() => { const today = clubDate(); setFrom(`${today.slice(0, 7)}-01`); setTo(today); }}>هذا الشهر</button></>}
-      {(table || section === "reports") && <button className="secondary-button" onClick={() => exportCsv(rows)} disabled={!rows.length}>CSV للقيود الظاهرة</button>}
-      <button className="secondary-button" onClick={() => window.print()}>طباعة / PDF</button>
+      {(table || section === "reports") && <button className="secondary-button" onClick={() => exportCsv(rows)} disabled={!rows.length}>تنزيل القيود كجدول (إكسل)</button>}
+      <button className="secondary-button" onClick={() => window.print()}>طباعة أو حفظ كملف</button>
     </div>
     {error ? <ErrorState message={error} /> : !data ? <LoadingState /> : table ? <>
       {(admin || supervisor) && <FinanceEntryForm supervisor={supervisor} accounts={accounts} partners={data.partners ?? []} onSaved={refresh} />}

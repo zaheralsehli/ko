@@ -43,8 +43,8 @@ export default function LoginPage() {
   return (
     <main dir="rtl" className="login-page ko-login-page">
       <section className="login-hero">
-        <div className="brand"><span className="brand-mark">KO</span>KO <small>FIGHTERS</small></div>
-        <p className="eyebrow">إدارة KO Fighters بثقة</p>
+        <div className="brand"><span className="brand-mark">KO</span>KO <small>فايترز</small></div>
+        <p className="eyebrow">إدارة نادي KO بثقة</p>
         <h1>كل شخص يرى ما يخصّه.<br />وكل رقم له أثر موثّق.</h1>
         <ul>
           <li>دخول مستقل وآمن للإدارة والكوتش والمستثمر</li>
@@ -55,7 +55,7 @@ export default function LoginPage() {
       </section>
       <section className="login-card">
         <div>
-          <p className="eyebrow">{ready && window.location.hostname.startsWith("ko-demo.") ? "نسخة تجريبية · KO Demo" : "تسجيل الدخول"}</p>
+          <p className="eyebrow">{ready && window.location.hostname.startsWith("ko-demo.") ? "نسخة تجريبية من نادي KO" : "تسجيل الدخول"}</p>
           <h2>أهلاً بعودتك إلى KO</h2>
           <p>أدخل حسابك للوصول إلى بوابتك الخاصة.</p>
         </div>
@@ -68,7 +68,7 @@ export default function LoginPage() {
             {loading ? "جارِ التحقق…" : "دخول آمن"}
           </button>
         </form>
-        <small>لإنشاء حساب جديد، تواصل مع إدارة KO Fighters.</small>
+        <small>لإنشاء حساب جديد، تواصل مع إدارة نادي KO.</small>
       </section>
     </main>
   );

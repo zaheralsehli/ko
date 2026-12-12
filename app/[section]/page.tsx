@@ -56,7 +56,7 @@ export default function SectionPage() {
   const selected = editing === "new" ? null : editing;
   return <AdminShell title={sections[section]} active={`/${section}`}
     action={<div className="header-actions">
-      <button className="secondary-button" disabled={!records} onClick={() => window.print()}>طباعة / PDF</button>
+      <button className="secondary-button" disabled={!records} onClick={() => window.print()}>طباعة أو حفظ كملف</button>
       <button className="primary-button" disabled={!records} onClick={() => setEditing("new")}>{settings ? "إضافة إعداد" : "إضافة سجل"}</button>
     </div>}>
     {notice && <p className="notice" role="status">{notice}</p>}
