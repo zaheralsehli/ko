@@ -8,7 +8,8 @@ const seed = await readFile(new URL("../supabase/finance-demo.sql", import.meta.
 test("finance migration records a 50 percent historical coach commission snapshot", () => {
   assert.match(migration, /percentage_snapshot numeric\(5,2\) not null/);
   assert.match(migration, /pct numeric\(5,2\) := 50/);
-  assert.match(migration, /accrued := round\(net_paid \* pct \/ 100,2\)/);
+  assert.match(migration, /gross_commission := round\(new\.amount \* pct \/ 100,2\)/);
+  assert.match(migration, /reversed := gross_commission - round\(greatest\(new\.amount-new\.refunded_amount,0\)/);
 });
 
 test("net profit preview deducts refunds, coach commissions, and operating expenses before partner shares", () => {

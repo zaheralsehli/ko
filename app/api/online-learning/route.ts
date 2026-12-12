@@ -1,10 +1,11 @@
 import { audit, isUuid, text } from "@/lib/api-utils";
-import { requireRole } from "@/lib/request-auth";
+import { getSessionProfile, staffFilter, requireRole } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const viewer = await getSessionProfile(request);
   try {
-    const result = await supabaseRest("online_lessons?select=id,title,description,level,price,video_url,resource_url,lesson_order,staff(full_name,job_title,avatar_url)&active=eq.true&order=lesson_order.asc");
+    const result = await supabaseRest(`online_lessons?select=id,title,description,level,price,video_url,resource_url,lesson_order,staff(full_name,job_title,avatar_url)&active=eq.true&order=lesson_order.asc${viewer ? staffFilter(viewer) : ""}`);
     if (!result.ok) throw new Error();
     return Response.json({ lessons: await result.json() });
   } catch { return Response.json({ error: "تعذر تحميل الدروس الأونلاين." }, { status: 503 }); }

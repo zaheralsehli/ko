@@ -1,15 +1,161 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
 
-type Voucher={id:string;voucher_number:string;voucher_type:string;direction:string;status:string;amount:number;currency:string;occurred_at:string;title:string;category:string};
-type Overview={period:{from:string;to:string};kpis:Record<string,number>;accounts:Array<{code:string;name:string;kind:string;balance:number;currency:string}>;recent:Voucher[];topCourses:Array<{courseId:string;amount:number}>;closings:Array<{id:string;status:string;closing_date:string}>;pendingApprovals:number};
-const sections=[['','نظرة مالية'],['transactions','القيود اليومية'],['cashboxes','الصناديق والبنك'],['courses','مالية الدورات'],['coaches','مستحقات الكباتن'],['partners','حسابات الشركاء'],['reports','التقارير'],['settings','إعدادات القواعد']] as const;
-const labels:Record<string,string>={income:'إيراد',expense:'مصروف',transfer:'تحويل',payment:'دفعة',distribution:'توزيع',refund:'استرداد',approved:'معتمد',paid:'مدفوع',pending_approval:'بانتظار الاعتماد',draft:'مسودة',void:'ملغى'};
-function csv(rows:Voucher[]){const content=['رقم القسيمة,التاريخ,البيان,التصنيف,الحالة,المبلغ',...rows.map(x=>[x.voucher_number,x.occurred_at,x.title,x.category,x.status,x.amount].map(v=>`"${String(v).replaceAll('"','""')}"`).join(','))].join('\n');const blob=new Blob(["\ufeff"+content],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='ko-finance.csv';link.click();URL.revokeObjectURL(url);}
-function FinanceNav({active}:{active:string}){return <nav className="finance-nav" aria-label="تنقل المالية">{sections.map(([path,label])=><Link key={path} className={active===path?'active':''} href={path?`/dashboard/finance/${path}`:'/dashboard/finance'}>{label}</Link>)}</nav>}
-function Kpi({label,value,detail}:{label:string;value:number;detail?:string}){return <article className="finance-kpi"><small>{label}</small><strong>{money(value)}</strong>{detail&&<span>{detail}</span>}</article>}
-function VoucherTable({rows}:{rows:Voucher[]}){return rows.length?<div className="data-table finance-table"><table><thead><tr><th>القسيمة</th><th>البيان</th><th>النوع</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td><td><b>{row.title}</b><small>{row.category}</small></td><td>{labels[row.voucher_type]||row.voucher_type}</td><td>{new Date(row.occurred_at).toLocaleDateString('ar-SY')}</td><td><StatusBadge>{labels[row.status]||row.status}</StatusBadge></td><td className={row.direction==='income'?'green-text':'orange-text'}>{row.direction==='income'?'+':'−'}{money(row.amount)}</td></tr>)}</tbody></table></div>:<EmptyState title="لا توجد قيود" detail="ستظهر القيود المعتمدة والدفعات هنا."/>}
-export function FinanceCenter({section=''}:{section?:string}){const[overview,setOverview]=useState<Overview|null>(null);const[transactions,setTransactions]=useState<Voucher[]>([]);const[state,setState]=useState<'loading'|'ready'|'error'>('loading');const[q,setQ]=useState('');const[from,setFrom]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10));const[to,setTo]=useState(()=>new Date().toISOString().slice(0,10));useEffect(()=>{const endpoint=section==='transactions'?`/api/finance/transactions?q=${encodeURIComponent(q)}`:`/api/finance/overview?from=${from}&to=${to}`;fetch(endpoint).then(async r=>({ok:r.ok,data:await r.json()})).then(({ok,data})=>{if(!ok)throw new Error();if(section==='transactions')setTransactions(data.transactions);else setOverview(data);setState('ready')}).catch(()=>setState('error'))},[section,from,to,q]);const rows=section==='transactions'?transactions:overview?.recent||[];const title=sections.find(([path])=>path===section)?.[1]||'مركز المالية';const summary=useMemo(()=>overview?.kpis||{},[overview]);return <AdminShell active="/dashboard/finance" title={title} subtitle="دفتر محاسبي موثق: لا حذف للحركات المعتمدة، فقط عكس وتسوية مرجعية."><FinanceNav active={section}/>{section!=="transactions"&&<div className="finance-filters"><label>من<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>إلى<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><button className="secondary-button" onClick={()=>{setFrom(new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10));setTo(new Date().toISOString().slice(0,10));}}>هذا الشهر</button><button className="secondary-button" onClick={()=>window.print()}>طباعة / PDF</button></div>}{state==='loading'?<LoadingState/>:state==='error'?<ErrorState message="تعذر تحميل البيانات. تحقق من تشغيل finance-center.sql ومن صلاحيات الحساب."/>:section===''?<><section className="finance-kpis"><Kpi label="إيراد الفترة" value={summary.monthlyGross||0}/><Kpi label="استردادات" value={summary.refunds||0}/><Kpi label="عمولات الكباتن المستحقة" value={summary.coachCommissionsDue||0}/><Kpi label="مصروفات التشغيل" value={summary.operatingExpenses||0}/><Kpi label="صافي الربح القابل للتوزيع" value={summary.distributableNetProfit||0}/><Kpi label="الصندوق" value={summary.cashbox||0}/><Kpi label="البنك" value={summary.bank||0}/><Kpi label="فواتير معلقة" value={summary.outstandingInvoices||0}/></section><section className="finance-two"><article className="panel"><div className="panel-heading"><div><p className="eyebrow">النشاط الأخير</p><h2>أحدث القيود</h2></div><Link href="/dashboard/finance/transactions">كل القيود ←</Link></div><VoucherTable rows={rows}/></article><article className="panel"><div className="panel-heading"><div><p className="eyebrow">الرقابة اليومية</p><h2>تنبيهات التسوية</h2></div></div><div className="finance-alert-list"><span><b>{summary.unclosedCashSessions||0}</b> جلسات نقدية غير مقفلة</span><span><b>{overview?.pendingApprovals||0}</b> قيود بانتظار الاعتماد</span><span><b>{summary.overdueInvoices||0}</b> فواتير متأخرة</span></div><h3>الأرصدة حسب الحساب</h3>{overview?.accounts.map(account=><div className="finance-account" key={account.code}><span>{account.name}<small>{account.code}</small></span><b>{money(account.balance)}</b></div>)}</article></section></>:section==='transactions'?<><div className="finance-filters"><input value={q} onChange={e=>setQ(e.target.value)} placeholder="بحث برقم القسيمة أو البيان"/><button className="secondary-button" onClick={()=>csv(rows)}>CSV</button><button className="secondary-button" onClick={()=>window.print()}>طباعة / PDF</button></div><article className="panel table-card"><VoucherTable rows={rows}/></article></>:<FinanceModule section={section} overview={overview} rows={rows}/>}</AdminShell>}
-function FinanceModule({section,overview,rows}:{section:string;overview:Overview|null;rows:Voucher[]}){const copy:Record<string,[string,string,string[]]>={cashboxes:['الصناديق والحسابات','الرصيد لا يُحسب في React؛ يعرض من دفتر القيد المرتبط بالقسائم المعتمدة.',['افتح جلسة إقفال يومية لكل صندوق.','التحويل ينشئ طرفي قيد متلازمين.','لا يسمح بالسالب إلا للحساب المفعّل بذلك.']],courses:['ربحية الدورات','كل دفعة مرتبطة بالدورة والكوتش، وتُحفظ نسبة العمولة كلقطة تاريخية.',['إجمالي المقبوضات الفعلية فقط.','الخصومات والاستردادات قابلة للتتبع.','صافي مساهمة الدورة بعد العمولة والمصروف المباشر.']],coaches:['مستحقات الكباتن','العمولة 50% افتراضيًا من المقبوض بعد الاسترداد، لا من الفاتورة غير المدفوعة.',['مستحق','مدفوع','متبقٍ للدفع']],partners:['حسابات الشركاء','توزيع 45% / 10% / 45% يتم فقط بعد العمولة والمصروفات التشغيلية المعتمدة.',['د. عبد الحكيم — مستثمر 45%','Zaher — إدارة 10%','الكابتن فهد — شريك 45% (منفصل عن عمولته التدريبية)']],reports:['تقارير مالية','تصدير CSV والطباعة العربية متاحان من القيود والتقارير.',['دخل ومصروف وتدفق نقدي.','عمولات الكباتن وربحية الدورات.','كشوف الشركاء والتوزيعات.']],settings:['إعدادات قواعد المال','لا تعدّل القواعد السابقة نتائج تاريخية؛ كل قاعدة لها تاريخ سريان ولقطة عند الدفع.',['قاعدة عمولة عامة 50%.','قاعدة مخصصة للدورة أو الكوتش.','تعيين وضع الشريك الكوتش: عمولة، توزيع، أو كلاهما.']]};const [heading,description,items]=copy[section]||copy.reports;return <section className="finance-module"><article className="panel"><p className="eyebrow">KO FINANCE</p><h2>{heading}</h2><p>{description}</p><ul>{items.map(item=><li key={item}>{item}</li>)}</ul></article><article className="panel"><h2>ملخص الفترة</h2><div className="finance-mini-grid"><span>صافي قابل للتوزيع<b>{money(overview?.kpis.distributableNetProfit||0)}</b></span><span>عمولات مستحقة<b>{money(overview?.kpis.coachCommissionsDue||0)}</b></span><span>الصندوق والبنك<b>{money((overview?.kpis.cashbox||0)+(overview?.kpis.bank||0))}</b></span></div></article>{section==='partners'&&<article className="panel full"><h2>صيغة التوزيع</h2><p className="finance-formula">إجمالي الدخل − الاستردادات − عمولات الكباتن − مصروفات التشغيل = صافي الربح القابل للتوزيع. ثم تُطبق نسب الشركاء الفعالة في الفترة المقفلة.</p></article>}{section==='cashboxes'&&<article className="panel full"><h2>الحسابات</h2>{overview?.accounts.map(a=><div className="finance-account" key={a.code}><span>{a.name}<small>{a.kind} · {a.code}</small></span><b>{money(a.balance)}</b></div>)}</article>}{section==='courses'||section==='coaches'||section==='reports'?<article className="panel full"><h2>القيود ذات الصلة</h2><VoucherTable rows={rows}/></article>:null}</section>}
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
+import { DailyDesk } from "./daily-desk";
+import { CoachPayoutForm, FinanceEntryForm, PartnerFinance, type FinanceAccount, type FinancePartner } from "@/app/_components/finance-entry-forms";
+import { clubDate } from "@/lib/club-date";
+
+type Voucher = {
+  id: string; voucher_number: string; voucher_type: string; direction: string; status: string;
+  amount: number; occurred_at: string; title: string; category: string;
+};
+type FinanceData = {
+  supervisor?: boolean; department?: string; viewerRole: string; transactions?: Voucher[]; recent?: Voucher[];
+  accounts?: FinanceAccount[]; partners?: FinancePartner[]; kpis?: Record<string, number>; pendingApprovals?: number;
+};
+const sections = [
+  ["", "نظرة مالية"], ["transactions", "القيود اليومية"], ["cashboxes", "الصناديق والبنك"],
+  ["courses", "مالية الدورات"], ["coaches", "مستحقات الكباتن"], ["partners", "حسابات الشركاء"],
+  ["reports", "التقارير"], ["settings", "إعدادات القواعد"],
+] as const;
+const labels: Record<string, string> = {
+  income: "إيراد", expense: "مصروف", transfer: "تحويل", payment: "دفعة", distribution: "توزيع",
+  refund: "استرداد", adjustment: "تسوية", approved: "معتمد", paid: "مدفوع", pending_approval: "بانتظار الاعتماد",
+  partially_paid: "مدفوع جزئيًا", draft: "مسودة", void: "ملغى",
+  salary: "راتب", cash_deposit: "إيداع", cash_withdrawal: "سحب", other_income: "قبض", operating_expense: "مصروف تشغيلي",
+};
+const financeMetrics = [
+  ["إيراد الفترة", "monthlyGross"], ["استردادات", "refunds"], ["عمولات الكباتن المستحقة", "coachCommissionsDue"],
+  ["الرواتب المستحقة للفترة", "salaryExpense"], ["التشغيل شامل الرواتب", "operatingExpenses"], ["صافي الربح القابل للتوزيع", "distributableNetProfit"], ["الصندوق", "cashbox"],
+  ["البنك والمحفظة", "bank"], ["فواتير معلقة", "outstandingInvoices"],
+];
+const coachMetrics = [["العمولة المستحقة", "coachCommissionsDue"], ["العمولة المدفوعة", "coachCommissionsPaid"]];
+
+function exportCsv(rows: Voucher[]) {
+  const csv = (value: unknown) => {
+    const text = String(value);
+    return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`;
+  };
+  const content = ["رقم القسيمة,التاريخ,البيان,التصنيف,الحالة,المبلغ", ...rows.map(row =>
+    [row.voucher_number, row.occurred_at, row.title, labels[row.category] || row.category, labels[row.status] || row.status, row.amount].map(csv).join(",")
+  )].join("\n");
+  const url = URL.createObjectURL(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "ko-finance.csv";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function VoucherTable({ rows }: { rows: Voucher[] }) {
+  if (!rows.length) return <EmptyState title="لا توجد قيود" detail="ستظهر القيود والدفعات هنا." />;
+  return <div className="data-table finance-table">
+    <table><thead><tr><th>القسيمة</th><th>البيان</th><th>النوع</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id}>
+        <td><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
+        <td><b>{row.title}</b><small>{labels[row.category] || row.category}</small></td>
+        <td>{labels[row.voucher_type] || row.voucher_type}</td>
+        <td>{new Date(row.occurred_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}</td>
+        <td><StatusBadge>{labels[row.status] || row.status}</StatusBadge></td>
+        <td className={row.direction === "income" ? "green-text" : row.direction === "expense" ? "orange-text" : ""}>
+          {row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""}{money(row.amount)}
+        </td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function AccountBalances({ accounts }: { accounts: FinanceAccount[] }) {
+  return accounts.map(account => <div className="finance-account" key={account.id}>
+    <span>{account.name}<small>{account.code}</small></span><b>{money(account.balance ?? 0)}</b>
+  </div>);
+}
+
+export function FinanceCenter({ section = "" }: { section?: string }) {
+  const [data, setData] = useState<FinanceData | null>(null);
+  const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [from, setFrom] = useState(() => `${clubDate().slice(0, 7)}-01`);
+  const [to, setTo] = useState(() => clubDate());
+  const [revision, setRevision] = useState(0);
+  const table = section === "transactions";
+  const endpoint = table ? `/api/finance/transactions?q=${encodeURIComponent(q)}` : `/api/finance/overview?from=${from}&to=${to}`;
+  const refresh = () => setRevision(value => value + 1);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(endpoint, { signal: controller.signal }).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setData(result);
+      setError("");
+    }).catch(failure => {
+      if (!controller.signal.aborted) setError(failure.message || "تعذر تحميل البيانات المالية.");
+    });
+    return () => controller.abort();
+  }, [endpoint, revision]);
+
+  const admin = data?.viewerRole === "admin";
+  const coach = data?.viewerRole === "coach";
+  const overview = data?.kpis ?? {};
+  const accounts = data?.accounts ?? [];
+  const rows = (table ? data?.transactions : data?.recent) ?? [];
+  const fullView = admin || data?.viewerRole === "investor";
+  const supervisor = data?.supervisor === true;
+  const openingMetrics = supervisor ? financeMetrics.filter(([, key]) => !["salaryExpense","distributableNetProfit"].includes(key)) : fullView ? financeMetrics : coach ? coachMetrics : [];
+  const title = sections.find(([path]) => path === section)?.[1] || "مركز المالية";
+
+  return <AdminShell active="/dashboard/finance" title={supervisor ? title + (data?.department === "women" ? " · قسم النساء" : " · قسم الرجال") : title}>
+    <nav className="finance-nav" aria-label="تنقل المالية">{sections.filter(([path]) => fullView || !["partners","settings"].includes(path)).map(([path, label]) =>
+      <Link key={path} className={section === path ? "active" : ""} aria-current={section === path ? "page" : undefined}
+        href={path ? `/dashboard/finance/${path}` : "/dashboard/finance"}>{label}</Link>
+    )}</nav>
+    <div className="finance-filters">
+      {table ? <input value={q} onChange={event => setQ(event.target.value)} aria-label="بحث بالقيود" placeholder="بحث برقم القسيمة أو البيان" />
+        : <><label>من<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
+          <label>إلى<input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
+          <button className="secondary-button" onClick={() => { const today = clubDate(); setFrom(`${today.slice(0, 7)}-01`); setTo(today); }}>هذا الشهر</button></>}
+      {(table || section === "reports") && <button className="secondary-button" onClick={() => exportCsv(rows)} disabled={!rows.length}>CSV للقيود الظاهرة</button>}
+      <button className="secondary-button" onClick={() => window.print()}>طباعة / PDF</button>
+    </div>
+    {error ? <ErrorState message={error} /> : !data ? <LoadingState /> : table ? <>
+      {(admin || supervisor) && <FinanceEntryForm supervisor={supervisor} accounts={accounts} partners={data.partners ?? []} onSaved={refresh} />}
+      {fullView && <DailyDesk admin={admin} accounts={accounts} payroll refresh={refresh} revision={revision}/>}
+      <article className="panel table-card"><VoucherTable rows={rows} /></article>
+    </> : section === "" ? <>
+      {openingMetrics.length > 0 && <section className="finance-kpis">{openingMetrics.map(([label, key]) =>
+        <article className="finance-kpi" key={key}><small>{label}</small><strong>{money(overview[key] || 0)}</strong></article>
+      )}</section>}
+      <section className="finance-two">
+        <article className="panel"><div className="panel-heading"><h2>أحدث القيود</h2><Link href="/dashboard/finance/transactions">كل القيود ←</Link></div><VoucherTable rows={rows} /></article>
+        {supervisor && <article className="panel"><h2>أرصدة القسم</h2><AccountBalances accounts={accounts} /></article>}
+        {fullView && <article className="panel"><h2>تنبيهات التسوية</h2>
+          <div className="finance-alert-list">
+            <span><b>{overview.unclosedCashSessions || 0}</b> جلسات نقدية غير مقفلة</span>
+            <span><b>{data.pendingApprovals || 0}</b> قيود بانتظار الاعتماد</span>
+            <span><b>{overview.overdueInvoices || 0}</b> فواتير متأخرة</span>
+          </div><h3>الأرصدة حسب الحساب</h3><AccountBalances accounts={accounts} />
+        </article>}
+      </section>
+    </> : <section className="finance-module">
+      <article className="panel">
+        <h2>{title}</h2>
+        {section === "partners" && <p className="finance-formula">يُحسب صافي الربح بعد طرح الاستردادات وعمولات الكباتن والرواتب المستحقة ومصروفات التشغيل من إجمالي الدخل.</p>}
+        {section === "settings" && <p>العمولة الافتراضية 50٪ من مبلغ الدفعة. نسبة العمولة تُحفظ عند تسجيلها.</p>}
+        {section === "cashboxes" && <AccountBalances accounts={accounts} />}
+      </article>
+      {(fullView || coach) && <article className="panel"><h2>ملخص الفترة</h2><div className="finance-mini-grid">
+        {fullView && <span>صافي قابل للتوزيع<b>{money(overview.distributableNetProfit || 0)}</b></span>}
+        <span>عمولات مستحقة<b>{money(overview.coachCommissionsDue || 0)}</b></span>
+        <span>عمولات مدفوعة<b>{money(overview.coachCommissionsPaid || 0)}</b></span>
+        {!!overview.coachCommissionOverpaid && <span>زيادة صُرفت قبل الاسترداد<b>{money(overview.coachCommissionOverpaid)}</b></span>}
+      </div></article>}
+      {section === "coaches" && admin && <CoachPayoutForm accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
+      {section === "cashboxes" && (fullView || supervisor) && <DailyDesk admin={admin} accounts={accounts} payroll={false} refresh={refresh} revision={revision} />}
+      {section === "partners" && (admin || data.viewerRole === "investor") && <PartnerFinance from={from} to={to}
+        accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
+      {["courses", "coaches", "partners", "reports"].includes(section) && <article className="panel full"><h2>أحدث القيود</h2><VoucherTable rows={rows} /></article>}
+    </section>}
+  </AdminShell>;
+}

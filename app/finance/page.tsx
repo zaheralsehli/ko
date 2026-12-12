@@ -1,4 +1,5 @@
-"use client";
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import {useEffect,useState} from "react";import {AdminShell,EmptyState,ErrorState,LoadingState,money,StatusBadge} from "@/app/_components/admin-shell";
-export default function FinancePage(){const[data,setData]=useState<any[]>([]);const[state,setState]=useState("loading");useEffect(()=>{fetch("/api/movements").then(async r=>({ok:r.ok,data:await r.json()})).then(({ok,data})=>{setData(ok?data.movements:[]);setState(ok?"ready":"error")}).catch(()=>setState("error"))},[]);return <AdminShell title="الحسابات والفواتير" subtitle="دفتر الحركات المالي الموثق للقبض والسحب." active="/finance">{state==="loading"?<LoadingState/>:state==="error"?<ErrorState message="تعذر تحميل الحسابات. هذه الصفحة للإدارة والمستثمر فقط."/>:data.length===0?<EmptyState title="لا توجد حركات" detail="ستظهر حركات القبض والسحب هنا."/>:<article className="panel table-card"><div className="data-table"><table><thead><tr><th>البيان</th><th>الحساب</th><th>التصنيف</th><th>التاريخ</th><th>المبلغ</th><th>الطريقة</th></tr></thead><tbody>{data.map(m=><tr key={m.id}><td><b>{m.title}</b></td><td>{m.accountName}</td><td>{m.category}</td><td>{new Date(m.createdAt).toLocaleDateString("ar-SY")}</td><td className={m.direction==="in"?"green-text":"orange-text"}>{m.direction==="in"?"+":"−"}{money(m.amount)}</td><td><StatusBadge>{m.paymentMethod}</StatusBadge></td></tr>)}</tbody></table></div></article>}</AdminShell>}
+import { redirect } from "next/navigation";
+
+export default function FinancePage() {
+  redirect("/dashboard/finance");
+}

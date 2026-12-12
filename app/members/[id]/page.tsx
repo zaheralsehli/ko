@@ -1,24 +1,225 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/exhaustive-deps, react-hooks/purity */
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/purity */
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
+import { WhatsAppAction } from "@/app/_components/whatsapp-action";
+import { clubDate } from "@/lib/club-date";
+import { toMinorUnits } from "@/lib/payment-amount";
 
-type Detail = { member: Record<string, any>; subscriptions: any[]; payments: any[]; invoices: any[]; attendance: any[]; progress: any[]; measurements: any[]; notes: any[] };
+type Detail = {
+  member: Record<string, any>; subscriptions: any[]; invoices: any[]; payments: any[]; attendance: any[];
+  progress: any[]; measurements: any[]; notes: any[];
+  canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; monthly_price: number }>;
+};
 const tabs = ["نظرة عامة", "الاشتراكات", "الحضور", "المدفوعات", "التقدم", "الملاحظات"];
+const paymentMethods = ["نقدي", "تحويل بنكي", "محفظة إلكترونية"];
 
 export default function MemberProfile() {
-  const { id } = useParams<{ id: string }>(); const [data, setData] = useState<Detail | null>(null); const [state, setState] = useState("loading"); const [tab, setTab] = useState(0); const [notice, setNotice] = useState(""); const [saving, setSaving] = useState(false);
-  const load = () => fetch(`/api/members/${id}`).then(async r => ({ ok: r.ok, data: await r.json() })).then(({ ok, data }) => { setData(ok ? data : null); setState(ok ? "ready" : "error"); }).catch(() => setState("error"));
-  useEffect(() => { load(); }, [id]);
-  const current = useMemo(() => data?.subscriptions.find(s => s.status === "نشط" || s.status === "بانتظار الدفع") ?? data?.subscriptions[0], [data]);
-  async function renew(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!current) return; setSaving(true); const form = new FormData(event.currentTarget); const response = await fetch(`/api/members/${id}/renew`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ courseId: current.course_id, endDate: form.get("endDate"), amount: Number(form.get("amount")), paid: true, method: form.get("method"), idempotencyKey: crypto.randomUUID() }) }); const result = await response.json(); setSaving(false); setNotice(response.ok ? "تم التجديد وإنشاء الاشتراك والفاتورة والدفعة والحركة المالية معاً." : result.error || "تعذر التجديد."); if (response.ok) load(); }
-  if (state === "loading") return <AdminShell title="ملف المتدرب" active="/members"><LoadingState /></AdminShell>;
+  const { id } = useParams<{ id: string }>();
+  const [data, setData] = useState<Detail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState(0);
+  const [notice, setNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedInvoice, setSelectedInvoice] = useState("");
+  const [selectedPayment, setSelectedPayment] = useState("");
+  const request = useRef<{ draft: string; key: string } | null>(null);
+  const load = useCallback((signal?: AbortSignal) => fetch(`/api/members/${id}`, { signal }).then(async response => {
+    setData(response.ok ? await response.json() : null);
+  }).catch(() => { if (!signal?.aborted) setData(null); }).finally(() => {
+    if (!signal?.aborted) setLoading(false);
+  }), [id]);
+  useEffect(() => {
+    const request = new AbortController();
+    void load(request.signal);
+    return () => request.abort();
+  }, [load]);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "subscription") {
+      const timer = window.setTimeout(() => setTab(1), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+
+  async function save(path: string, body: Record<string, unknown>, successMessage: string) {
+    if (saving) return;
+    const draft = JSON.stringify([path, body]);
+    if (request.current?.draft !== draft) request.current = { draft, key: crypto.randomUUID() };
+    setSaving(true);
+    setNotice("");
+    try {
+      const response = await fetch(path, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, idempotencyKey: request.current.key }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setNotice(result.error || "تعذر الحفظ.");
+        return;
+      }
+      request.current = null;
+      setSelectedInvoice("");
+      setSelectedPayment("");
+      setNotice(successMessage);
+      await load();
+    } catch {
+      setNotice("تعذر الاتصال. أعد إرسال نفس البيانات للمحاولة.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function renew(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const paid = form.get("paid") === "yes";
+    void save(`/api/members/${id}/renew`, {
+      courseId: form.get("courseId"), endDate: form.get("endDate"),
+      amount: Number(form.get("amount")), paid, method: form.get("method"),
+    }, paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
+  }
+
+  function track(event: FormEvent<HTMLFormElement>, kind: string) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = Object.fromEntries(new FormData(form).entries());
+    void save(`/api/members/${id}/records`, { ...fields, kind }, "تم حفظ السجل.");
+  }
+
+  if (loading) return <AdminShell title="ملف المتدرب" active="/members"><LoadingState /></AdminShell>;
   if (!data) return <AdminShell title="ملف المتدرب" active="/members"><ErrorState message="تعذر تحميل الملف أو لا تملك صلاحية الوصول إليه." /></AdminShell>;
   const m = data.member;
-  return <AdminShell title="ملف المتدرب" subtitle="اشتراكات، حضور، فواتير وتقدم من البيانات الحية." active="/members"><div className="profile-hero"><span className="avatar accent">{m.full_name?.slice(0, 1)}</span><div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {m.membership_status}</p></div><div className="profile-actions"><Link className="secondary-button" href="/members">رجوع للقائمة</Link></div></div>{notice && <div className="notice">{notice}</div>}<section className="data-grid"><Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} /><Stat label="موعد التجديد" value={m.renewal_date || "—"} detail={current?.courses?.schedule || m.training_schedule} /><Stat label="الرسوم الحالية" value={money(current?.amount ?? m.monthly_fee)} detail={m.membership_status} /></section><div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>{tab === 0 && <section className="split-grid"><RecordList title="بيانات المتدرب" rows={[{ a: "واتساب", b: m.whatsapp || m.phone || "—" }, { a: "الكابتن", b: m.assigned_coach?.full_name || "غير محدد" }, { a: "الأهداف", b: m.goals || "لم تسجل" }, { a: "تاريخ الانضمام", b: m.join_date || "—" }]} /><RecordList title="ملخص الحضور" rows={[{ a: "حضور موثق", b: String(data.attendance.filter(a => a.status === "حاضر").length) }, { a: "كل السجلات", b: String(data.attendance.length) }]} /></section>}{tab === 1 && <section className="split-grid"><RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />{current ? <article className="panel"><h2>تجديد الاشتراك</h2><form className="data-form" onSubmit={renew}><label>تاريخ الانتهاء<input name="endDate" type="date" defaultValue={new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)} required /></label><label>المبلغ<input name="amount" type="number" defaultValue={current.amount || current.courses?.monthly_price} required /></label><label>طريقة الدفع<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>محفظة إلكترونية</option></select></label><button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "تجديد وتسجيل الدفع"}</button></form></article> : <EmptyState title="لا يمكن التجديد" detail="لا توجد دورة مرتبطة بالمتدرب." />}</section>}{tab === 2 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY")} · ${a.status}` }))} />}{tab === 3 && <RecordList title="الفواتير" rows={data.invoices.map(i => ({ a: i.invoice_number, b: `${i.title} · ${money(i.total)} · ${i.status}` }))} />}{tab === 4 && <section className="split-grid"><RecordList title="التقدم" rows={data.progress.map(p => ({ a: `${p.weight || "—"} كغ`, b: p.notes || p.logged_at }))} /><RecordList title="القياسات" rows={data.measurements.map(x => ({ a: `خصر ${x.waist_cm || "—"} سم`, b: `دهون ${x.body_fat_percent || "—"}%` }))} /></section>}{tab === 5 && <RecordList title="ملاحظات الكوتش" rows={data.notes.map(n => ({ a: n.staff?.full_name || "الإدارة", b: n.note }))} />}</AdminShell>;
+  const current = data.subscriptions.find(s => s.status === "نشط" || s.status === "بانتظار الدفع") ?? data.subscriptions[0];
+  const course = data.courses.find(row => row.id === (selectedCourse || current?.course_id)) ?? data.courses[0];
+  const invoice = data.invoices.find(row => row.id === selectedInvoice && row.amountDue > 0);
+  const payment = data.payments.find(row => row.id === selectedPayment);
+
+  return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
+    <div className="profile-hero">
+      <span className="avatar accent">{m.full_name?.slice(0, 1)}</span>
+      <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {m.membership_status}</p></div>
+      <div className="profile-actions"><Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
+    </div>
+    {notice && <div className="notice" role="status">{notice}</div>}
+    <section className="data-grid">
+      <Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} />
+      <Stat label="موعد التجديد" value={m.renewal_date || "—"} detail={current?.courses?.schedule || m.training_schedule} />
+      <Stat label="الرسوم الحالية" value={money(current?.amount ?? m.monthly_fee)} detail={m.membership_status} />
+    </section>
+    <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
+    {tab === 0 && <section className="split-grid">
+      <RecordList title="بيانات المتدرب" rows={[
+        { a: "واتساب", b: m.whatsapp || m.phone || "—" },
+        { a: "الكابتن", b: m.assigned_coach?.full_name || "غير محدد" },
+        { a: "الأهداف", b: m.goals || "لم تسجل" },
+        { a: "تاريخ الانضمام", b: m.join_date || "—" },
+      ]} />
+      <RecordList title="ملخص الحضور" rows={[
+        { a: "حضور موثق", b: String(data.attendance.filter(a => a.status === "حاضر").length) },
+        { a: "كل السجلات", b: String(data.attendance.length) },
+      ]} />
+    </section>}
+    {tab === 1 && <section className="split-grid">
+      <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
+      {data.canManageBilling && (course ? <article className="panel">
+        <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
+        <form className="data-form" onSubmit={renew}>
+          <label>الدورة<select name="courseId" value={course.id} onChange={event => setSelectedCourse(event.target.value)}>
+            {data.courses.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>
+          <label>تاريخ الانتهاء<input name="endDate" type="date" min={clubDate()} defaultValue={clubDate(new Date(Date.now() + 30 * 86400000))} required /></label>
+          <label>المبلغ<input key={course.id} name="amount" type="number" min="0.01" step="0.01" defaultValue={current?.course_id === course.id ? current.amount || course.monthly_price : course.monthly_price} required /></label>
+          <label>حالة الدفع<select name="paid"><option value="yes">مدفوع الآن</option><option value="no">فاتورة بانتظار الدفع</option></select></label>
+          <PaymentMethod />
+          <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>
+        </form>
+      </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />)}
+    </section>}
+    {tab === 2 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY")} · ${a.status}` }))} />}
+    {tab === 3 && <section className="split-grid">
+      <article className="panel"><h2>الفواتير</h2>
+        {data.invoices.length ? <div className="data-list">{data.invoices.map(row => <div key={row.id}>
+          <b>{row.invoice_number}</b>
+          <span>{row.title} · {money(row.total)} · {row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
+          {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
+            <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>
+            <WhatsAppAction phone={m.whatsapp || m.phone} name={m.full_name} label="تذكير واتساب"
+              message={`مرحباً ${m.full_name}، معك فريق KO Fighters. متبقي ${money(row.amountDue)} على الفاتورة ${row.invoice_number}.`} />
+          </div>}
+        </div>)}</div> : <EmptyState title="لا توجد فواتير" detail="ستظهر الفواتير عند إصدارها." />}
+      </article>
+      {invoice && <article className="panel"><h2>دفعة على {invoice.invoice_number}</h2>
+        <form key={invoice.id} className="data-form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void save(`/api/members/${id}/invoices/${invoice.id}/payments`, {
+            amount: Number(form.get("amount")), method: form.get("method"),
+          }, "تم تسجيل الدفعة وتحديث رصيد الفاتورة.");
+        }}>
+          <label>المبلغ<input name="amount" type="number" min="0.01" max={invoice.amountDue} step="0.01" defaultValue={invoice.amountDue} required /></label>
+          <PaymentMethod /><button className="primary-button" disabled={saving}>{saving ? "جارِ التسجيل…" : "تسجيل الدفعة"}</button>
+        </form>
+      </article>}
+      <article className="panel"><h2>الدفعات المسجلة</h2>
+        {data.payments.length ? <div className="data-list">{data.payments.map(row => <div key={row.id}>
+          <b>{money(row.amount)} · {row.method}</b>
+          {!!Number(row.refunded_amount) && <span>مسترد {money(row.refunded_amount)}</span>}
+          {data.canManageBilling && toMinorUnits(row.amount) > toMinorUnits(row.refunded_amount ?? 0) && <button className="secondary-button"
+            onClick={() => { setSelectedInvoice(""); setSelectedPayment(row.id); }}>استرداد</button>}
+        </div>)}</div> : <EmptyState title="لا توجد دفعات" detail="ستظهر الدفعات عند تسجيلها." />}
+      </article>
+      {payment && <article className="panel"><h2>استرداد دفعة</h2>
+        <form key={payment.id} className="data-form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void save(`/api/members/${id}/payments/${payment.id}/refund`, { amount: Number(form.get("amount")), reason: form.get("reason") },
+            "تم تسجيل سند الاسترداد وتحديث العمولة.");
+        }}>
+          <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" max={(toMinorUnits(payment.amount) - toMinorUnits(payment.refunded_amount ?? 0)) / 100} required /></label>
+          <label>السبب<input name="reason" maxLength={500} required /></label>
+          <button className="primary-button" disabled={saving}>{saving ? "جارِ التسجيل…" : "تسجيل الاسترداد"}</button>
+        </form>
+      </article>}
+    </section>}
+    {tab === 4 && <section className="split-grid">
+      <RecordList title="التقدم" rows={data.progress.map(p => ({ a: `${p.weight || "—"} كغ`, b: p.notes || p.logged_at }))} />
+      <RecordList title="القياسات" rows={data.measurements.map(x => ({ a: `خصر ${x.waist_cm || "—"} سم`, b: `دهون ${x.body_fat_percent || "—"}%` }))} />
+      {data.canTrack && <>
+        <article className="panel"><h2>تسجيل تقدم</h2><form className="data-form" onSubmit={event => track(event, "progress")}>
+          <label>الوزن بالكيلو<input type="number" name="weight" min="0.01" step="0.01" /></label>
+          <label>الملاحظة<input name="notes" maxLength={1000} /></label>
+          <button className="primary-button" disabled={saving}>حفظ التقدم</button>
+        </form></article>
+        <article className="panel"><h2>تسجيل قياسات</h2><form className="data-form" onSubmit={event => track(event, "measurements")}>
+          <label>الخصر بالسم<input type="number" name="waist" min="0.01" step="0.01" /></label>
+          <label>الورك بالسم<input type="number" name="hip" min="0.01" step="0.01" /></label>
+          <label>نسبة الدهون<input type="number" name="fat" min="0" max="100" step="0.01" /></label>
+          <button className="primary-button" disabled={saving}>حفظ القياسات</button>
+        </form></article>
+      </>}
+    </section>}
+    {tab === 5 && <section className="split-grid">
+      <RecordList title="ملاحظات الكوتش" rows={data.notes.map(n => ({ a: n.staff?.full_name || "الإدارة", b: n.note }))} />
+      {data.canTrack && <article className="panel"><h2>إضافة ملاحظة</h2><form className="data-form" onSubmit={event => track(event, "note")}>
+        <label>الملاحظة<textarea name="note" maxLength={2000} required /></label>
+        <button className="primary-button" disabled={saving}>حفظ الملاحظة</button>
+      </form></article>}
+    </section>}
+  </AdminShell>;
 }
-function Stat({ label, value, detail }: { label: string; value: string; detail: string }) { return <article className="panel"><h3>{label}</h3><strong>{value}</strong><p>{detail}</p></article>; }
-function RecordList({ title, rows }: { title: string; rows: Array<{ a: string; b: string }> }) { return <article className="panel"><h2>{title}</h2>{rows.length ? <div className="data-list">{rows.map((row, index) => <div key={`${row.a}-${index}`}><b>{row.a}</b><span>{row.b}</span></div>)}</div> : <EmptyState title="لا توجد سجلات" detail="ستظهر البيانات هنا عند إضافتها." />}</article>; }
+
+function PaymentMethod() {
+  return <label>طريقة الدفع<select name="method">{paymentMethods.map(method => <option key={method}>{method}</option>)}</select></label>;
+}
+function Stat({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return <article className="panel"><h3>{label}</h3><strong>{value}</strong><p>{detail}</p></article>;
+}
+function RecordList({ title, rows }: { title: string; rows: Array<{ a: string; b: string }> }) {
+  return <article className="panel"><h2>{title}</h2>{rows.length ? <div className="data-list">{rows.map((row, index) =>
+    <div key={`${row.a}-${index}`}><b>{row.a}</b><span>{row.b}</span></div>
+  )}</div> : <EmptyState title="لا توجد سجلات" detail="ستظهر البيانات هنا عند إضافتها." />}</article>;
+}

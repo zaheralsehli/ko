@@ -1,5 +1,5 @@
 import { audit, amount, isUuid, text } from "@/lib/api-utils";
-import { requireRole } from "@/lib/request-auth";
+import { requireRole, staffFilter, getSessionProfile } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 
 const serviceTypes = ["private_training", "group_training", "consultation", "online_training"] as const;
@@ -15,8 +15,10 @@ export async function GET(request: Request) {
 
   let coachId = query.get("coachId") ?? "";
   const privateScope = scope === "mine";
-  if (scope === "mine") {
+  let viewer = privateScope ? null : await getSessionProfile(request);
+  if (privateScope) {
     const auth = await requireRole(request, ["admin", "coach"]); if (auth.response) return auth.response;
+    viewer = auth.session;
     if (auth.session?.role === "coach") {
       coachId = auth.session.staffId ?? "";
       if (!isUuid(coachId)) return Response.json({ error: "حساب الكوتش غير مرتبط بملف موظف." }, { status: 409 });
@@ -26,7 +28,9 @@ export async function GET(request: Request) {
   try {
     const filters = ["select=id,coach_id,service_type,starts_at,ends_at,capacity,price,meeting_url,status,approval_note,created_at,staff(id,full_name,job_title,avatar_url)", "order=starts_at.asc", "limit=250"];
     if (!privateScope) filters.push("status=eq.approved", `starts_at=gt.${encodeURIComponent(new Date().toISOString())}`);
-    if (coachId && isUuid(coachId)) filters.push(`coach_id=eq.${coachId}`);
+    if (!privateScope) filters[0] = filters[0].replace("meeting_url,status,approval_note,", "status,");
+    if (viewer?.staffScope) filters.push(staffFilter(viewer).slice(1));
+    if (coachId && isUuid(coachId) && (!privateScope || !viewer?.staffScope)) filters.push(`coach_id=eq.${coachId}`);
     if (serviceType) filters.push(`service_type=eq.${serviceType}`);
     const slotsResponse = await supabaseRest(`coach_availability?${filters.join("&")}`);
     if (!slotsResponse.ok) throw new Error("slots");

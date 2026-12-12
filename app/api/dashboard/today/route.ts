@@ -11,8 +11,13 @@ export async function GET(request: Request) {
     const settings = await supabaseRest("app_settings?select=value&key=eq.club_timezone&limit=1");
     const [timezoneSetting] = settings.ok ? await settings.json() as Array<{value:string}> : [];
     const timezone = timezoneSetting?.value || "Asia/Damascus";
-    const agenda = await supabaseRest("rpc/today_online_agenda", { method: "POST", body: JSON.stringify({ p_timezone: timezone, p_coach_id: coachId }) });
-    if (!agenda.ok) throw new Error(); const appointments = await agenda.json() as Array<{ status:string; starts_at:string }>;
+    const coachIds = auth.session?.staffScope ?? [coachId];
+    const agendas = await Promise.all(coachIds.map(async coachId => {
+      const agenda = await supabaseRest("rpc/today_online_agenda", { method: "POST", body: JSON.stringify({ p_timezone: timezone, p_coach_id: coachId }) });
+      if (!agenda.ok) throw new Error();
+      return await agenda.json() as Array<{ status:string; starts_at:string }>;
+    }));
+    const appointments = agendas.flat().sort((a,b) => a.starts_at.localeCompare(b.starts_at));
     const now = Date.now(); const next = appointments.find(item => item.status === "confirmed" && new Date(item.starts_at).valueOf() >= now) ?? null;
     const stats = { total: appointments.length, next, completed: appointments.filter(item=>item.status==="completed").length, cancelled: appointments.filter(item=>item.status==="cancelled").length, noShow: appointments.filter(item=>item.status==="no_show").length, pending: appointments.filter(item=>item.status==="pending").length };
     return Response.json({ timezone, appointments, stats });

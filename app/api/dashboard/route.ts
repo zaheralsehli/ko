@@ -2,7 +2,7 @@ import { requireRole } from "@/lib/request-auth";
 import { supabaseRest } from "@/lib/supabase-rest";
 
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ["admin", "investor"]); if (auth.response) return auth.response;
+  const auth = await requireRole(request, ["admin"]); if (auth.response) return auth.response;
   try {
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0); const start = month.toISOString();
     const [members, expiring, income, expenses, movements, products, staff, payouts] = await Promise.all([

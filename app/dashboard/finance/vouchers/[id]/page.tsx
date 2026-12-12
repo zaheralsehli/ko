@@ -15,14 +15,18 @@ type Voucher = {
 export default function VoucherPage() {
   const { id } = useParams<{ id: string }>();
   const [voucher, setVoucher] = useState<Voucher | null>(null);
+  const [canReverse, setCanReverse] = useState(false);
   const [error, setError] = useState("");
   const [reversing, setReversing] = useState(false);
-  useEffect(() => { fetch(`/api/finance/vouchers/${id}`).then(async r => ({ ok: r.ok, data: await r.json() })).then(({ ok, data }) => ok ? setVoucher(data.voucher) : setError(data.error || "تعذر تحميل القسيمة.")) .catch(() => setError("تعذر الاتصال بالخادم.")); }, [id]);
+  useEffect(() => { fetch(`/api/finance/vouchers/${id}`).then(async r => ({ ok: r.ok, data: await r.json() })).then(({ ok, data }) => {
+    if (ok) { setVoucher(data.voucher); setCanReverse(data.canReverse); }
+    else setError(data.error || "تعذر تحميل القسيمة.");
+  }).catch(() => setError("تعذر الاتصال بالخادم.")); }, [id]);
   if (error) return <AdminShell title="قيد مالي"><ErrorState message={error} /></AdminShell>;
   if (!voucher) return <AdminShell title="قيد مالي"><LoadingState /></AdminShell>;
   const reverse = async () => { const reason = window.prompt("سبب عكس القسيمة:"); if (!reason?.trim()) return; setReversing(true); const response = await fetch(`/api/finance/vouchers/${id}`, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:"void",reason}) }); const data = await response.json(); if (!response.ok) setError(data.error || "تعذر عكس القسيمة."); else window.location.assign(`/dashboard/finance/vouchers/${data.reversalVoucherId}`); setReversing(false); };
   const rows = [["التاريخ", new Date(voucher.occurred_at).toLocaleString("ar-SY")], ["النوع", voucher.voucher_type], ["الاتجاه", voucher.direction], ["المتدرب", voucher.members?.full_name || "—"], ["الدورة", voucher.courses?.name || "—"], ["الكابتن", voucher.staff?.full_name || "—"], ["الفاتورة", voucher.invoices?.invoice_number || "—"]];
-  return <AdminShell title={`قسيمة ${voucher.voucher_number}`} subtitle="وثيقة مالية قابلة للتدقيق؛ لا تُحذف القيود المعتمدة بل تُعكس بقيد مرجعي." action={<div className="header-actions"><Link className="secondary-button" href="/dashboard/finance/transactions">القيود</Link>{voucher.status !== "void" && <button className="danger-button" disabled={reversing} onClick={reverse}>{reversing ? "جارِ العكس…" : "عكس القسيمة"}</button>}<button className="primary-button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>}>
+  return <AdminShell title={`قسيمة ${voucher.voucher_number}`} action={<div className="header-actions"><Link className="secondary-button" href="/dashboard/finance/transactions">القيود</Link>{canReverse && voucher.status !== "void" && <button className="danger-button" disabled={reversing} onClick={reverse}>{reversing ? "جارِ العكس…" : "عكس القسيمة"}</button>}<button className="primary-button" onClick={() => window.print()}>طباعة / حفظ PDF</button></div>}>
     <article className="finance-voucher panel">
       <header><div><p className="eyebrow">KO FIGHTERS · FINANCIAL VOUCHER</p><h2>{voucher.title}</h2><p>{voucher.voucher_number}</p></div><StatusBadge>{voucher.status}</StatusBadge></header>
       <section className="finance-voucher-amount"><span>المبلغ</span><strong>{money(voucher.amount)} <small>{voucher.currency}</small></strong></section>

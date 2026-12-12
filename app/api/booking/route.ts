@@ -1,5 +1,5 @@
 import { audit, isUuid, text } from "@/lib/api-utils";
-import { requireRole } from "@/lib/request-auth";
+import { requireRole, staffFilter } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 
 export async function POST(request: Request) {
@@ -28,9 +28,9 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const auth = await requireRole(request, ["admin", "coach", "customer"]); if (auth.response) return auth.response;
   try {
-    const filters = ["select=id,party_size,guest_names,notes,status,created_at,coach_availability(id,service_type,starts_at,ends_at,price,meeting_url,staff(full_name,job_title))", "order=created_at.desc", "limit=100"];
+    const filters = ["select=id,party_size,guest_names,notes,status,created_at,coach_availability!inner(id,service_type,starts_at,ends_at,price,meeting_url,staff(full_name,job_title))", "order=created_at.desc", "limit=100"];
     if (auth.session?.role === "customer") filters.push(`member_id=eq.${auth.session.memberId}`);
-    if (auth.session?.role === "coach") filters.push(`coach_availability.coach_id=eq.${auth.session.staffId}`);
+    if (auth.session?.role === "coach") filters.push(staffFilter(auth.session, "coach_availability.coach_id").slice(1));
     const result = await supabaseRest(`appointment_bookings?${filters.join("&")}`);
     if (!result.ok) throw new Error();
     return Response.json({ bookings: await result.json() });

@@ -124,8 +124,17 @@ Webhook retries are safe because `cal_uid` is unique and writes are upserts.
 ## KO Finance Center
 
 Run `supabase/schema.sql` first, then run `supabase/finance-center.sql` in the
-Supabase SQL editor. The migration is additive and rerunnable: it preserves the
-existing invoices, payments, finance movements, payouts, and distributions.
+Supabase SQL editor. Apply both files in order on a new database and when
+upgrading an existing one. The upgrade preserves existing invoices, payments,
+movements, payouts and distributions. It recalculates commission rows from their
+original payments and saved rates. Reconcile historical cash and bank postings
+with the actual statements before treating the new ledger as opening balances.
+
+Use the Finance Center to record receipts, expenses, withdrawals, deposits,
+transfers, coach payouts, partner distributions and cash closings. Use the
+member's billing tab to collect an outstanding invoice or record a refund
+against its original receipt. The investor view shows records linked to the
+investor's profile. An administrator can link that profile on the partners page.
 
 The Finance Center is available at `/dashboard/finance`, with sections for
 transactions, accounts, courses, coaches, partners, reports, rules, and

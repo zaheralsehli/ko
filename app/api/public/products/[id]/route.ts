@@ -1,7 +1,9 @@
 import { supabaseRest } from "@/lib/supabase-rest";
+import { isUuid } from "@/lib/api-utils";
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  if (!isUuid(id)) return Response.json({ error: "معرّف المنتج غير صالح." }, { status: 400 });
   try {
     const response = await supabaseRest(`products?select=id,name,description,image_url,stock_quantity,sale_price,active,sku,category,colors,sizes&id=eq.${encodeURIComponent(id)}&active=eq.true&limit=1`);
     if (!response.ok) throw new Error();

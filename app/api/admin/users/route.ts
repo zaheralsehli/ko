@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAuthUser, deleteAuthUser } from "@/lib/supabase-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 import { requireRole } from "@/lib/request-auth";
+import { isUuid } from "@/lib/api-utils";
 
 const roles = ["admin", "coach", "investor", "customer"] as const;
 type Role = typeof roles[number];
@@ -21,7 +22,10 @@ export async function POST(request: Request) {
     if (password.length < 10) return NextResponse.json({ error: "كلمة المرور يجب أن تكون 10 أحرف على الأقل." }, { status: 400 });
     const authResponse = await createAuthUser(email, password, fullName);
     if (!authResponse.ok) return NextResponse.json({ error: "تعذر إنشاء المستخدم. قد يكون البريد مستخدماً." }, { status: 400 });
-    const created = await authResponse.json() as { user: { id: string } }; userId = created.user.id;
+    const created = await authResponse.json() as { id?: string; user?: { id?: string } };
+    const authUserId = created.user?.id ?? created.id;
+    if (!isUuid(authUserId)) throw new Error("تعذر تأكيد معرّف المستخدم الجديد.");
+    userId = authUserId;
     const profileLink: Record<string, string> = {};
     if (role === "coach") {
       const response = await supabaseRest("staff", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ full_name: fullName, job_title: "كوتش", compensation_type: "يحدد من الإدارة", monthly_amount: 0, employment_status: "نشط" }) });

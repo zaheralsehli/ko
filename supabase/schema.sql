@@ -172,6 +172,31 @@ create index if not exists attendance_member_idx on public.attendance(member_id,
 create unique index if not exists attendance_session_day_unique_idx on public.attendance(member_id, session_id, ((attended_at at time zone 'UTC')::date)) where session_id is not null;
 create index if not exists course_sessions_course_idx on public.course_sessions(course_id, day_of_week);
 
+create or replace function public.record_course_attendance(
+  p_course uuid, p_session uuid, p_member uuid, p_date date, p_status text, p_actor uuid
+) returns uuid language plpgsql security definer set search_path = public as $$
+declare row_id uuid;
+begin
+  if coalesce(auth.role(),'') <> 'service_role' then raise exception 'Service only'; end if;
+  if not exists (
+    select from public.profiles p join public.courses c on c.id=p_course
+    where p.id=p_actor and p.active and (p.role='admin' or (p.role='coach' and p.staff_id=c.coach_id))
+  ) then raise exception 'Course access denied'; end if;
+  if p_date is null or p_date>(now() at time zone 'Asia/Damascus')::date
+    or p_status is null or p_status not in ('حاضر','غائب','معتذر','متأخر')
+    or not exists (select from public.course_sessions s where s.id=p_session and s.course_id=p_course and s.day_of_week=extract(dow from p_date))
+    or not exists (select from public.subscriptions s where s.member_id=p_member and s.course_id=p_course
+      and s.status='نشط' and p_date between s.start_date and s.end_date)
+    then raise exception 'Invalid attendance'; end if;
+  insert into public.attendance(member_id,course_id,session_id,attended_at,status,recorded_by)
+    values(p_member,p_course,p_session,(p_date+time '12:00') at time zone 'Asia/Damascus',p_status,p_actor)
+    on conflict(member_id,session_id,((attended_at at time zone 'UTC')::date)) where session_id is not null
+    do update set status=excluded.status,recorded_by=excluded.recorded_by returning id into row_id;
+  return row_id;
+end $$;
+revoke all on function public.record_course_attendance(uuid,uuid,uuid,date,text,uuid) from public, authenticated;
+grant execute on function public.record_course_attendance(uuid,uuid,uuid,date,text,uuid) to service_role;
+
 -- KO public content, communications, and remote-learning extensions.
 alter table public.products add column if not exists sku text;
 alter table public.products add column if not exists category text;
@@ -306,6 +331,12 @@ create table if not exists public.appointment_bookings (
   unique (availability_id, member_id)
 );
 
+-- Keep cancelled bookings for history while allowing the member to book again.
+create unique index if not exists appointment_bookings_active_member_slot_idx
+  on public.appointment_bookings (availability_id, member_id) where status <> 'cancelled';
+alter table public.appointment_bookings
+  drop constraint if exists appointment_bookings_availability_id_member_id_key;
+
 create table if not exists public.online_lesson_enrollments (
   id uuid primary key default gen_random_uuid(),
   lesson_id uuid not null references public.online_lessons(id) on delete cascade,
@@ -395,21 +426,6 @@ alter table public.dashboard_notifications enable row level security;
 drop policy if exists own_dashboard_notifications_read on public.dashboard_notifications;
 create policy own_dashboard_notifications_read on public.dashboard_notifications for select using (profile_id = auth.uid() or public.is_admin());
 
-create or replace function public.today_online_agenda(p_timezone text default 'Asia/Damascus', p_coach_id uuid default null)
-returns table(booking_id uuid, status text, notes text, party_size integer, created_at timestamptz, starts_at timestamptz, ends_at timestamptz, service_type text, meeting_url text, coach_id uuid, coach_name text, member_name text, member_phone text, member_whatsapp text) language sql stable security definer set search_path = public as $$
-  select b.id,b.status,b.notes,b.party_size,b.created_at,a.starts_at,a.ends_at,a.service_type,a.meeting_url,a.coach_id,s.full_name,m.full_name,m.phone,m.whatsapp
-  from public.appointment_bookings b
-  join public.coach_availability a on a.id=b.availability_id
-  join public.staff s on s.id=a.coach_id
-  join public.members m on m.id=b.member_id
-  where a.starts_at >= (date_trunc('day', now() at time zone p_timezone) at time zone p_timezone)
-    and a.starts_at < ((date_trunc('day', now() at time zone p_timezone) + interval '1 day') at time zone p_timezone)
-    and (p_coach_id is null or a.coach_id=p_coach_id)
-  order by a.starts_at asc
-$$;
-revoke all on function public.today_online_agenda(text,uuid) from public;
-grant execute on function public.today_online_agenda(text,uuid) to service_role;
-
 -- Database-side guard: the active distribution model can never exceed 100%.
 create or replace function public.validate_profit_shares() returns trigger language plpgsql as $$
 declare share_total numeric;
@@ -429,8 +445,8 @@ create or replace function public.create_sale(p_customer_id uuid, p_items jsonb,
 returns uuid language plpgsql security definer set search_path = public as $$
 declare sale_id uuid; item jsonb; product_record public.products%rowtype; total_amount numeric := 0; caller_role public.app_role; caller_member_id uuid;
 begin
-  caller_role := public.current_role();
-  if caller_role not in ('customer', 'admin') then raise exception 'Only customers and admins can create sales'; end if;
+  caller_role := case when auth.role()='service_role' then 'admin'::public.app_role else public.current_role() end;
+  if caller_role is null or caller_role not in ('customer', 'admin') then raise exception 'Only customers and admins can create sales'; end if;
   if caller_role = 'customer' then
     select member_id into caller_member_id from public.profiles where id = auth.uid();
     if caller_member_id is null then raise exception 'Customer account is not linked to a member'; end if;
@@ -510,7 +526,7 @@ drop policy if exists investor_distributions_read on public.distributions; creat
 drop policy if exists investor_audit_read on public.audit_logs; create policy investor_audit_read on public.audit_logs for select using (public.is_investor() or public.is_admin());
 
 revoke all on function public.create_sale(uuid,jsonb,text,text) from public;
-grant execute on function public.create_sale(uuid,jsonb,text,text) to authenticated;
+grant execute on function public.create_sale(uuid,jsonb,text,text) to authenticated, service_role;
 
 -- Cal.com is the source of truth for online availability, Google Calendar and Meet.
 -- KO stores an operational mirror only; no Cal secret is ever stored in this table.
@@ -554,6 +570,13 @@ drop policy if exists cal_booking_sync_member_read on public.cal_booking_sync;
 create policy cal_booking_sync_member_read on public.cal_booking_sync for select using (member_id = (select member_id from public.profiles where id = auth.uid()));
 
 -- One agenda endpoint combines legacy club bookings with hosted Cal.com bookings.
+do $$
+begin
+  if pg_get_function_result(to_regprocedure('public.today_online_agenda(text,uuid)')) not like '%booking_source text%' then
+    drop function public.today_online_agenda(text,uuid);
+  end if;
+end $$;
+
 create or replace function public.today_online_agenda(p_timezone text default 'Asia/Damascus', p_coach_id uuid default null)
 returns table(booking_id uuid, status text, notes text, party_size integer, created_at timestamptz, starts_at timestamptz, ends_at timestamptz, service_type text, meeting_url text, coach_id uuid, coach_name text, member_name text, member_phone text, member_whatsapp text, booking_source text) language sql stable security definer set search_path = public as $$
   select b.id,b.status,b.notes,b.party_size,b.created_at,a.starts_at,a.ends_at,a.service_type,a.meeting_url,a.coach_id,s.full_name,m.full_name,m.phone,m.whatsapp,'club'

@@ -5,7 +5,7 @@ function text(value: unknown, max = 160) { return typeof value === "string" ? va
 function amountOf(value: unknown) { const amount = Number(value); return Number.isSafeInteger(amount) && amount > 0 ? amount : null; }
 
 export async function GET(request: Request) {
-  const auth = await requireRole(request, ["admin", "investor"]); if (auth.response) return auth.response;
+  const auth = await requireRole(request, ["admin"]); if (auth.response) return auth.response;
   try {
     const response = await supabaseRest("finance_movements?select=*&order=occurred_at.desc&limit=100");
     if (!response.ok) throw new Error("read failed");

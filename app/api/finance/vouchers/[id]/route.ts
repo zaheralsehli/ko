@@ -1,14 +1,31 @@
 import { requireRole } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
+import { isUuid } from "@/lib/api-utils";
+import { voucherScope } from "@/lib/finance-access";
 
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}) {
   const auth=await requireRole(request,["admin","coach","investor"]); if(auth.response)return auth.response; const {id}=await params;
-  try { const response=await supabaseRest(`financial_vouchers?select=*,members(full_name),courses(name),staff(full_name),invoices(invoice_number),finance_accounts!financial_vouchers_source_account_id_fkey(name),finance_attachments(*),expense_responsibility_allocations(*,finance_partners(name))&id=eq.${id}&limit=1`); if(!response.ok)throw new Error(); const [voucher]=await response.json() as Array<{coach_id?:string|null;partner_id?:string|null}>; if(!voucher)return Response.json({error:"Voucher not found."},{status:404}); if(auth.session?.role==="coach"&&voucher.coach_id!==auth.session.staffId)return Response.json({error:"You cannot access this voucher."},{status:403}); return Response.json({voucher}); }
+  if (!isUuid(id)) return Response.json({ error: "معرّف السند غير صالح." }, { status: 400 });
+  try {
+    const session = auth.session!;
+    const scope = await voucherScope(session);
+    if (scope === null) return Response.json({ error: "السند غير موجود." }, { status: 404 });
+    const fields = "voucher_number,voucher_type,direction,status,amount,currency,occurred_at,title,reason,notes,courses(name),staff(full_name)";
+    const select = session.role !== "coach" ? `${fields},category,payment_id,related_voucher_id,members(full_name),invoices(invoice_number),finance_attachments(id,url,file_name),expense_responsibility_allocations(id,allocation_percent,allocation_amount,finance_partners(name))` : fields;
+    const response = await supabaseRest(`financial_vouchers?select=${select}&id=eq.${id}${scope}&limit=1`);
+    if (!response.ok) throw new Error();
+    const [voucher] = await response.json();
+    if (!voucher) return Response.json({ error: "السند غير موجود." }, { status: 404 });
+    const canReverse = session.role === "admin" && !voucher.payment_id && !voucher.related_voucher_id
+      && !["coach_commission", "partner_distribution", "store_sale"].includes(voucher.category);
+    return Response.json({ voucher, canReverse });
+  }
   catch{return Response.json({error:"Finance voucher is unavailable."},{status:503});}
 }
 
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}) {
   const auth=await requireRole(request,["admin"]); if(auth.response)return auth.response; const {id}=await params;
+  if (!isUuid(id)) return Response.json({ error: "معرّف السند غير صالح." }, { status: 400 });
   try {
     assertWriteAccess(); const body=await request.json() as {action?:string;reason?:string};
     if(body.action!=="void" || !body.reason?.trim()) return Response.json({error:"A void reason is required."},{status:400});

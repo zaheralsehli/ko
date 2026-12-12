@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { clubDate } from "@/lib/club-date";
+import { money } from "@/app/_components/admin-shell";
+
+export type FinanceAccount = { id: string; code: string; name: string; kind: string; balance?: number };
+export type FinancePartner = { id: string; name: string };
+
+function useFinanceSubmission() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const previous = useRef<{ draft: string; key: string } | null>(null);
+  async function submit(path: string, body: object) {
+    if (busy) return null;
+    const draft = JSON.stringify(body);
+    if (previous.current?.draft !== draft) previous.current = { draft, key: crypto.randomUUID() };
+    const key = previous.current.key;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(path, {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+        body: JSON.stringify({ ...body, idempotencyKey: key }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error || "تعذر تسجيل العملية.");
+        return null;
+      }
+      previous.current = null;
+      return result;
+    } catch {
+      setError("تعذر الاتصال. أعد المحاولة بنفس البيانات.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { submit, busy, error };
+}
+
+const operations = {
+  receipt: "قبض", expense: "مصروف", withdrawal: "سحب", deposit: "إيداع", transfer: "تحويل بين الحسابات",
+};
+type Operation = keyof typeof operations;
+
+export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
+  supervisor?: boolean;
+  accounts: FinanceAccount[]; partners: FinancePartner[]; onSaved: () => void;
+}) {
+  const [operation, setOperation] = useState<Operation | "">("");
+  const [voucher, setVoucher] = useState<{ id: string; voucher_number: string } | null>(null);
+  const { submit, busy, error } = useFinanceSubmission();
+  const source = operation === "expense" || operation === "withdrawal" || operation === "transfer";
+  const destination = operation === "receipt" || operation === "deposit" || operation === "transfer";
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const allocations = operation === "expense" ? partners.map(partner => ({
+      partnerId: partner.id, amount: Number(form.get(`partner-${partner.id}`)),
+    })).filter(row => row.amount > 0) : [];
+    const result = await submit("/api/finance/transactions", {
+      operation, title: form.get("title"), reason: form.get("reason"), amount: Number(form.get("amount")),
+      sourceAccountId: form.get("source"), destinationAccountId: form.get("destination"), allocations,
+    });
+    if (result) {
+      setVoucher(result.voucher);
+      setOperation("");
+      onSaved();
+    }
+  }
+
+  return <section className="panel finance-entry">
+    <h2>تسجيل حركة مالية</h2>
+    <div className="finance-filters">{(Object.entries(operations) as Array<[Operation, string]>).filter(([value]) => !supervisor || value === "receipt" || value === "expense").map(([value, label]) =>
+      <button key={value} disabled={busy || accounts.length === 0} className={operation === value ? "primary-button" : "secondary-button"}
+        aria-pressed={operation === value} onClick={() => { setVoucher(null); setOperation(value); }}>{label}</button>
+    )}</div>
+    {!accounts.length && <p>ما في حسابات مالية مفعّلة.</p>}
+    {voucher && <p role="status">تم حفظ السند <Link href={`/dashboard/finance/vouchers/${voucher.id}`}>{voucher.voucher_number}</Link>.</p>}
+    {operation && <form key={operation} className="data-form" onSubmit={create}>
+      <label>البيان<input name="title" maxLength={160} required /></label>
+      <label>السبب<input name="reason" maxLength={500} required /></label>
+      <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      {source && <AccountSelect name="source" label="من حساب" accounts={accounts} />}
+      {destination && <AccountSelect name="destination" label="إلى حساب" accounts={accounts} />}
+      {operation === "expense" && partners.length > 0 && <details>
+        <summary>تحميل جزء من المصروف على الشركاء</summary>
+        <p>المبلغ الذي لم يُخصّص لأي شريك يتحمّله النادي.</p>
+        {partners.map(partner => <label key={partner.id}>{partner.name}<input name={`partner-${partner.id}`} type="number" min="0" step="0.01" placeholder="٠" /></label>)}
+      </details>}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary-button" disabled={busy}>{busy ? "جارِ تسجيل السند…" : "حفظ السند"}</button>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => setOperation("")}>إلغاء</button>
+    </form>}
+  </section>;
+}
+
+export function CoachPayoutForm({ accounts, onSaved }: { accounts: FinanceAccount[]; onSaved: () => void }) {
+  const [coaches, setCoaches] = useState<Array<{ id: string; full_name: string }>>([]);
+  const [notice, setNotice] = useState("");
+  const { submit, busy, error } = useFinanceSubmission();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/coaches", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setCoaches(data.coaches);
+    }).catch(() => { if (!controller.signal.aborted) setNotice("تعذر تحميل قائمة الكباتن."); });
+    return () => controller.abort();
+  }, []);
+
+  return <article className="panel full">
+    <h2>صرف مستحقات كابتن</h2>
+    <form className="data-form" onSubmit={async event => {
+      event.preventDefault();
+      const formElement = event.currentTarget;
+      const form = new FormData(formElement);
+      const account = accounts.find(row => row.id === form.get("source"));
+      if (!account) return;
+      setNotice("");
+      const method = account.code === "WALLET-MAIN" ? "محفظة إلكترونية" : account.kind === "bank" ? "تحويل بنكي" : "نقدي";
+      const result = await submit("/api/finance/coaches/payout", {
+        coachId: form.get("coach"), sourceAccountId: account.id, amount: Number(form.get("amount")),
+        note: form.get("note"), method,
+      });
+      if (result) { formElement.reset(); setNotice("تم تسجيل الصرف مع السند."); onSaved(); }
+    }}>
+      <label>الكابتن<select name="coach" defaultValue="" required><option value="">اختر الكابتن</option>
+        {coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.full_name}</option>)}
+      </select></label>
+      <AccountSelect name="source" label="حساب الصرف" accounts={accounts} />
+      <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      <label>ملاحظة<input name="note" maxLength={500} /></label>
+      {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
+      <button className="primary-button" disabled={busy || !coaches.length || !accounts.length}>{busy ? "جارِ التسجيل…" : "تسجيل الصرف"}</button>
+    </form>
+  </article>;
+}
+
+export function CashClosingForm({ accounts, onSaved }: { accounts: FinanceAccount[]; onSaved: () => void }) {
+  const { submit, busy, error } = useFinanceSubmission();
+  const [result, setResult] = useState<{ expected_cash: number; difference: number; status: string } | null>(null);
+  return <article className="panel full">
+    <h2>إقفال صندوق</h2>
+    <form className="data-form" onSubmit={async event => {
+      event.preventDefault();
+      const form = new FormData(event.currentTarget);
+      const response = await submit("/api/finance/cashboxes/close", {
+        accountId: form.get("source"), date: form.get("date"), counted: Number(form.get("counted")),
+        explanation: form.get("explanation"), resolveDifference: form.has("resolveDifference"),
+      });
+      if (response) { setResult(response.closing); onSaved(); }
+    }}>
+      <AccountSelect name="source" label="الصندوق" accounts={accounts} />
+      <label>التاريخ<input name="date" type="date" max={clubDate()} defaultValue={clubDate()} required /></label>
+      <label>النقد المعدود<input name="counted" type="number" min="0" step="0.01" required /></label>
+      <label>سبب الفرق إن وُجد<input name="explanation" maxLength={500} /></label>
+      <label className="check-field"><input name="resolveDifference" type="checkbox" />اعتماد الإقفال مع الفرق الموضّح</label>
+      {error && <p role="alert">{error}</p>}
+      {result && <p role="status">{result.status === "approved" ? "تم الإقفال." : "تم تسجيل الفرق للمراجعة."} المتوقع {money(result.expected_cash)}، الفرق {money(result.difference)}.</p>}
+      <button className="primary-button" disabled={busy || !accounts.length}>حفظ الإقفال</button>
+    </form>
+  </article>;
+}
+
+type PartnerData = {
+  canManage: boolean;
+  partners: Array<FinancePartner & { partner_type: string; profile_id: string | null; distribution_due: number }>;
+  preview: { distributable_net_profit: number; partners: Array<{ partner_id: string; name: string; percentage: number; entitlement: number }> } | null;
+  investors: Array<{ id: string; full_name: string }>;
+  ledger: Array<{ id: string; partner_id: string; voucher_id: string | null; direction: string; amount: number; occurred_at: string; reason: string }>;
+};
+
+export function PartnerFinance({ from, to, accounts, onSaved }: {
+  from: string; to: string; accounts: FinanceAccount[]; onSaved: () => void;
+}) {
+  const [data, setData] = useState<PartnerData | null>(null);
+  const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [lastVoucher, setLastVoucher] = useState<{ id: string; voucher_number: string } | null>(null);
+  const [revision, setRevision] = useState(0);
+  const { submit, busy, error } = useFinanceSubmission();
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/finance/partners?from=${from}&to=${to}`, { signal: controller.signal }).then(async response => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setData(result);
+      setLoadError("");
+    }).catch(failure => { if (!controller.signal.aborted) setLoadError(failure.message || "تعذر تحميل حسابات الشركاء."); });
+    return () => controller.abort();
+  }, [from, to, revision]);
+
+  async function apply(body: object, success: string) {
+    setMessage("");
+    setLastVoucher(null);
+    const response = await submit("/api/finance/partners", body);
+    if (response) {
+      setMessage(success);
+      if (response.result?.voucher_number) setLastVoucher(response.result);
+      setRevision(value => value + 1);
+      onSaved();
+    }
+  }
+
+  if (loadError) return <p role="alert">{loadError}</p>;
+  if (!data) return <p>جارٍ تحميل حسابات الشركاء…</p>;
+  const investorPartners = data.partners.filter(row => row.partner_type === "investor");
+  return <article className="panel full">
+    <h2>أرصدة الشركاء</h2>
+    <div className="data-list">{data.partners.map(row => <div key={row.id}><b>{row.name}</b><span>مستحق للتوزيع {money(row.distribution_due)}</span></div>)}</div>
+    {!data.partners.length && <p>لا يوجد حساب شريك مرتبط بهذا الدخول.</p>}
+    {data.preview && <section>
+      <h3>معاينة توزيع الفترة</h3>
+      <p>صافي قابل للتوزيع {money(data.preview.distributable_net_profit)}</p>
+      <div className="data-list">{data.preview.partners.map((row, index) => <div key={`${row.partner_id}-${index}`}>
+        <b>{row.name} · {row.percentage}٪</b><span>{money(row.entitlement)}</span>
+      </div>)}</div>
+      <button className="primary-button" disabled={busy || to >= clubDate() || from > to || data.preview.distributable_net_profit <= 0}
+        onClick={() => {
+          if (confirm(`اعتماد توزيع الربح من ${from} إلى ${to}؟`)) void apply({ operation: "approve", from, to }, "تم اعتماد توزيع الفترة.");
+        }}>اعتماد الفترة المكتملة</button>
+    </section>}
+    {data.canManage && <>
+      <details><summary>صرف حصة شريك</summary>
+        <form className="data-form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void apply({ operation: "payout", partnerId: form.get("partner"), accountId: form.get("account"), amount: Number(form.get("amount")) }, "تم صرف الحصة وتسجيل السند.");
+        }}>
+          <label>الشريك<select name="partner" required><option value="">اختر الشريك</option>
+            {data.partners.filter(row => row.distribution_due > 0).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>
+          <AccountSelect name="account" label="حساب الصرف" accounts={accounts} />
+          <label>المبلغ<input type="number" name="amount" min="0.01" step="0.01" required /></label>
+          <button className="primary-button" disabled={busy || !accounts.length}>حفظ الصرف</button>
+        </form>
+      </details>
+      {data.investors.length > 0 && investorPartners.length > 0 && <details><summary>ربط دخول المستثمر بحساب الشريك</summary>
+        <form className="data-form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void apply({ operation: "linkInvestor", partnerId: form.get("partner"), profileId: form.get("profile") }, "تم ربط حساب المستثمر.");
+        }}>
+          <label>حساب الشريك<select name="partner" required>{investorPartners.map(row =>
+            <option key={row.id} value={row.id}>{row.name}{row.profile_id ? " · مرتبط" : ""}</option>)}</select></label>
+          <label>حساب الدخول<select name="profile" required><option value="">اختر المستخدم</option>
+            {data.investors.map(row => <option key={row.id} value={row.id}>{row.full_name}</option>)}</select></label>
+          <button className="secondary-button" disabled={busy}>ربط الحساب</button>
+        </form>
+      </details>}
+    </>}
+    {error && <p role="alert">{error}</p>}
+    {message && <p role="status">{message} {lastVoucher && <Link href={`/dashboard/finance/vouchers/${lastVoucher.id}`}>{lastVoucher.voucher_number}</Link>}</p>}
+    <h3>آخر حركات الشركاء</h3>
+    <div className="data-list">{data.ledger.map(row => <div key={row.id}>
+      <b>{data.partners.find(partner => partner.id === row.partner_id)?.name || "شريك"} · {clubDate(new Date(row.occurred_at))}</b>
+      <span>{row.direction === "credit_to_partner" ? "+" : "−"}{money(row.amount)}</span>
+      {row.voucher_id && <Link href={`/dashboard/finance/vouchers/${row.voucher_id}`}>السند</Link>}
+    </div>)}</div>
+  </article>;
+}
+
+function AccountSelect({ accounts, label, name }: { accounts: FinanceAccount[]; label: string; name: string }) {
+  return <label>{label}<select name={name} defaultValue="" required><option value="">اختر الحساب</option>
+    {accounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+  </select></label>;
+}
