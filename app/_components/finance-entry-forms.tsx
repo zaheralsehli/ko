@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { clubDate } from "@/lib/club-date";
 import { money } from "@/app/_components/admin-shell";
+import { ExpenseCategoryField, type CategoryChoice } from "@/app/_components/expense-category-field";
 
 export type FinanceAccount = { id: string; code: string; name: string; kind: string; balance?: number };
 export type FinancePartner = { id: string; name: string };
@@ -11,6 +12,7 @@ export type FinancePartner = { id: string; name: string };
 function useFinanceSubmission() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [failure, setFailure] = useState<Record<string, unknown> | null>(null);
   const previous = useRef<{ draft: string; key: string } | null>(null);
   async function submit(path: string, body: object) {
     if (busy) return null;
@@ -19,6 +21,7 @@ function useFinanceSubmission() {
     const key = previous.current.key;
     setBusy(true);
     setError("");
+    setFailure(null);
     try {
       const response = await fetch(path, {
         method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
@@ -27,6 +30,7 @@ function useFinanceSubmission() {
       const result = await response.json();
       if (!response.ok) {
         setError(result.error || "تعذر تسجيل العملية.");
+        setFailure(result);
         return null;
       }
       previous.current = null;
@@ -38,7 +42,7 @@ function useFinanceSubmission() {
       setBusy(false);
     }
   }
-  return { submit, busy, error };
+  return { submit, busy, error, failure };
 }
 
 const operations = {
@@ -52,7 +56,9 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
 }) {
   const [operation, setOperation] = useState<Operation | "">("");
   const [voucher, setVoucher] = useState<{ id: string; voucher_number: string } | null>(null);
-  const { submit, busy, error } = useFinanceSubmission();
+  const { submit, busy, error, failure } = useFinanceSubmission();
+  const [category, setCategory] = useState<CategoryChoice>({ categoryName: "" });
+  const suggestion = (failure?.categorySuggestion as { id: string; name: string } | undefined) ?? null;
   const source = operation === "expense" || operation === "withdrawal" || operation === "transfer";
   const destination = operation === "receipt" || operation === "deposit" || operation === "transfer";
 
@@ -65,9 +71,11 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
     const result = await submit("/api/finance/transactions", {
       operation, title: form.get("title"), reason: form.get("reason"), amount: Number(form.get("amount")),
       sourceAccountId: form.get("source"), destinationAccountId: form.get("destination"), allocations,
+      ...(operation === "expense" ? category : {}),
     });
     if (result) {
       setVoucher(result.voucher);
+      setCategory({ categoryName: "" });
       setOperation("");
       onSaved();
     }
@@ -82,6 +90,7 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
     {!accounts.length && <p>ما في حسابات مالية مفعّلة.</p>}
     {voucher && <p role="status">تم حفظ السند <Link href={`/dashboard/finance/vouchers/${voucher.id}`}>{voucher.voucher_number}</Link>.</p>}
     {operation && <form key={operation} className="data-form" onSubmit={create}>
+      {operation === "expense" && <ExpenseCategoryField value={category} onChange={setCategory} suggestion={suggestion} />}
       <label>البيان<input name="title" maxLength={160} required /></label>
       <label>السبب<input name="reason" maxLength={500} required /></label>
       <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required /></label>
@@ -92,7 +101,7 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
         <p>المبلغ الذي لم يُخصّص لأي شريك يتحمّله النادي.</p>
         {partners.map(partner => <label key={partner.id}>{partner.name}<input name={`partner-${partner.id}`} type="number" min="0" step="0.01" placeholder="٠" /></label>)}
       </details>}
-      {error && <p role="alert">{error}</p>}
+      {error && !suggestion && <p role="alert">{error}</p>}
       <button className="primary-button" disabled={busy}>{busy ? "جارِ تسجيل السند…" : "حفظ السند"}</button>
       <button type="button" className="secondary-button" disabled={busy} onClick={() => setOperation("")}>إلغاء</button>
     </form>}

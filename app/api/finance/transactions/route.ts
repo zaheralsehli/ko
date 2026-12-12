@@ -1,5 +1,6 @@
 import { isUuid, text } from "@/lib/api-utils";
 import { voucherScope } from "@/lib/finance-access";
+import { createCategory, rememberAlias, resolveCategory } from "@/lib/expense-categories";
 import { requireRole, requireBilling, outsideDepartment } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 
@@ -76,17 +77,34 @@ export async function POST(request: Request) {
       if (!allowed.ok || !(await allowed.json()).length) return outsideDepartment();
     }
     assertWriteAccess();
-    const response = await supabaseRest("rpc/finance_create_manual_voucher", {
+    let category: { id: string; typed: string } | null = null;
+    if (operation === "expense") {
+      const typed = text(body?.categoryName, 60);
+      if (typed || body?.categoryId) {
+        const resolved = await resolveCategory({ categoryId: body?.categoryId, categoryName: typed, confirmNew: body?.confirmNewCategory });
+        if (resolved.kind === "invalid") return Response.json({ error: "اختر تصنيف المصروف (مثل كهرباء، إيجار، ضيافة)." }, { status: 400 });
+        if (resolved.kind === "suggest") return Response.json({ error: `هل تقصد «${resolved.name}»؟`, categorySuggestion: { id: resolved.id, name: resolved.name } }, { status: 409 });
+        const id = resolved.kind === "new" ? (await createCategory(resolved.name, session.id)).id : resolved.id;
+        if (typed && resolved.kind === "matched") await rememberAlias(typed, id);
+        category = { id, typed: typed || resolved.name };
+      } else {
+        // Older clients send no category: file it only when the title is exactly a known category.
+        const guess = await resolveCategory({ categoryName: title, confirmNew: false }).catch(() => null);
+        if (guess?.kind === "matched") category = { id: guess.id, typed: title };
+      }
+    }
+    const payload = {
+      p_data: {
+        ...config, amount, title, reason, notes: text(body?.notes, 500) || null,
+        source_account_id: config.direction === "income" ? null : source,
+        destination_account_id: config.direction === "expense" ? null : destination,
+        allocations: allocations.map(row => ({ partner_id: row.partnerId, amount: row.amount })),
+      },
+      p_key: session.supervisor ? session.id + ":" + key : key, p_actor: auth.session!.id,
+    };
+    const response = await supabaseRest(category ? "rpc/finance_create_expense" : "rpc/finance_create_manual_voucher", {
       method: "POST",
-      body: JSON.stringify({
-        p_data: {
-          ...config, amount, title, reason, notes: text(body?.notes, 500) || null,
-          source_account_id: config.direction === "income" ? null : source,
-          destination_account_id: config.direction === "expense" ? null : destination,
-          allocations: allocations.map(row => ({ partner_id: row.partnerId, amount: row.amount })),
-        },
-        p_key: session.supervisor ? session.id + ":" + key : key, p_actor: auth.session!.id,
-      }),
+      body: JSON.stringify(category ? { ...payload, p_category: category.id, p_typed: category.typed } : payload),
     });
     const result = await response.json();
     if (response.ok) return Response.json({ voucher: result }, { status: 201 });
@@ -94,6 +112,7 @@ export async function POST(request: Request) {
     if (result.message === "Insufficient unit cash") return Response.json({error:"رصيد الصندوق غير كافٍ. تحقق من استلام النقد."},{status:409});
     if (result.message === "Insufficient account balance") return Response.json({ error: "رصيد الحساب لا يكفي." }, { status: 409 });
     if (result.message === "Voucher key already used for another request") return Response.json({ error: "استُخدم مفتاح الحفظ لعملية مختلفة." }, { status: 409 });
+    if (result.message === "Invalid expense category") return Response.json({ error: "تصنيف المصروف غير متاح. اختر تصنيفاً آخر." }, { status: 400 });
     if (["Invalid expense allocations", "Account is unavailable", "Invalid voucher data"].includes(result.message)) {
       return Response.json({ error: "الحساب غير متاح أو توزيع المصروف غير صالح." }, { status: 400 });
     }

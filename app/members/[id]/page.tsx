@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
+import { PersonArchive, PersonAvatar } from "@/app/_components/person-archive";
 import { clubDate } from "@/lib/club-date";
 import { toMinorUnits } from "@/lib/payment-amount";
 
@@ -14,7 +15,7 @@ type Detail = {
   progress: any[]; measurements: any[]; notes: any[];
   canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; monthly_price: number }>;
 };
-const tabs = ["نظرة عامة", "الاشتراكات", "الحضور", "المدفوعات", "التقدم", "الملاحظات"];
+const tabs = ["نظرة عامة", "الأرشيف والبطولات", "الاشتراكات", "الحضور", "المدفوعات", "التقدم", "الملاحظات"];
 const paymentMethods = ["نقدي", "تحويل بنكي", "محفظة إلكترونية"];
 
 export default function MemberProfile() {
@@ -40,7 +41,7 @@ export default function MemberProfile() {
   }, [load]);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("tab") === "subscription") {
-      const timer = window.setTimeout(() => setTab(1), 0);
+      const timer = window.setTimeout(() => setTab(2), 0);
       return () => window.clearTimeout(timer);
     }
   }, []);
@@ -100,7 +101,7 @@ export default function MemberProfile() {
 
   return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
     <div className="profile-hero">
-      <span className="avatar accent">{m.full_name?.slice(0, 1)}</span>
+      <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
       <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {m.membership_status}</p></div>
       <div className="profile-actions"><Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
@@ -111,6 +112,7 @@ export default function MemberProfile() {
       <Stat label="الرسوم الحالية" value={money(current?.amount ?? m.monthly_fee)} detail={m.membership_status} />
     </section>
     <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
+    {tab === 1 && <PersonArchive type="member" id={id} />}
     {tab === 0 && <section className="split-grid">
       <RecordList title="بيانات المتدرب" rows={[
         { a: "واتساب", b: m.whatsapp || m.phone || "—" },
@@ -123,7 +125,7 @@ export default function MemberProfile() {
         { a: "كل السجلات", b: String(data.attendance.length) },
       ]} />
     </section>}
-    {tab === 1 && <section className="split-grid">
+    {tab === 2 && <section className="split-grid">
       <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
       {data.canManageBilling && (course ? <article className="panel">
         <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
@@ -139,8 +141,8 @@ export default function MemberProfile() {
         </form>
       </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />)}
     </section>}
-    {tab === 2 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY")} · ${a.status}` }))} />}
-    {tab === 3 && <section className="split-grid">
+    {tab === 3 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY")} · ${a.status}` }))} />}
+    {tab === 4 && <section className="split-grid">
       <article className="panel"><h2>الفواتير</h2>
         {data.invoices.length ? <div className="data-list">{data.invoices.map(row => <div key={row.id}>
           <b>{row.invoice_number}</b>
@@ -185,7 +187,7 @@ export default function MemberProfile() {
         </form>
       </article>}
     </section>}
-    {tab === 4 && <section className="split-grid">
+    {tab === 5 && <section className="split-grid">
       <RecordList title="التقدم" rows={data.progress.map(p => ({ a: `${p.weight || "—"} كغ`, b: p.notes || p.logged_at }))} />
       <RecordList title="القياسات" rows={data.measurements.map(x => ({ a: `خصر ${x.waist_cm || "—"} سم`, b: `دهون ${x.body_fat_percent || "—"}%` }))} />
       {data.canTrack && <>
@@ -202,7 +204,7 @@ export default function MemberProfile() {
         </form></article>
       </>}
     </section>}
-    {tab === 5 && <section className="split-grid">
+    {tab === 6 && <section className="split-grid">
       <RecordList title="ملاحظات الكوتش" rows={data.notes.map(n => ({ a: n.staff?.full_name || "الإدارة", b: n.note }))} />
       {data.canTrack && <article className="panel"><h2>إضافة ملاحظة</h2><form className="data-form" onSubmit={event => track(event, "note")}>
         <label>الملاحظة<textarea name="note" maxLength={2000} required /></label>

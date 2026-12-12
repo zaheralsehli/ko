@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
 import { DailyDesk } from "./daily-desk";
+import { ExpenseReport } from "./expense-report";
 import { CoachPayoutForm, FinanceEntryForm, PartnerFinance, type FinanceAccount, type FinancePartner } from "@/app/_components/finance-entry-forms";
 import { clubDate } from "@/lib/club-date";
 
@@ -51,15 +52,15 @@ function exportCsv(rows: Voucher[]) {
 
 function VoucherTable({ rows }: { rows: Voucher[] }) {
   if (!rows.length) return <EmptyState title="لا توجد قيود" detail="ستظهر القيود والدفعات هنا." />;
-  return <div className="data-table finance-table">
+  return <div className="data-table finance-table card-table">
     <table><thead><tr><th>القسيمة</th><th>البيان</th><th>النوع</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}>
-        <td><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
-        <td><b>{row.title}</b><small>{labels[row.category] || row.category}</small></td>
-        <td>{labels[row.voucher_type] || row.voucher_type}</td>
-        <td>{new Date(row.occurred_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}</td>
-        <td><StatusBadge>{labels[row.status] || row.status}</StatusBadge></td>
-        <td className={row.direction === "income" ? "green-text" : row.direction === "expense" ? "orange-text" : ""}>
+        <td data-label="القسيمة"><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
+        <td data-label="البيان"><b>{row.title}</b><small>{labels[row.category] || row.category}</small></td>
+        <td data-label="النوع">{labels[row.voucher_type] || row.voucher_type}</td>
+        <td data-label="التاريخ">{new Date(row.occurred_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}</td>
+        <td data-label="الحالة"><StatusBadge>{labels[row.status] || row.status}</StatusBadge></td>
+        <td data-label="المبلغ" className={row.direction === "income" ? "green-text" : row.direction === "expense" ? "orange-text" : ""}>
           {row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""}{money(row.amount)}
         </td>
       </tr>)}</tbody>
@@ -155,6 +156,7 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
       {section === "cashboxes" && (fullView || supervisor) && <DailyDesk admin={admin} accounts={accounts} payroll={false} refresh={refresh} revision={revision} />}
       {section === "partners" && (admin || data.viewerRole === "investor") && <PartnerFinance from={from} to={to}
         accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
+      {section === "reports" && (fullView || supervisor) && <ExpenseReport from={from} to={to} admin={admin} revision={revision} />}
       {["courses", "coaches", "partners", "reports"].includes(section) && <article className="panel full"><h2>أحدث القيود</h2><VoucherTable rows={rows} /></article>}
     </section>}
   </AdminShell>;
