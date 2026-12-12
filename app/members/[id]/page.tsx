@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
 import { PersonArchive, PersonAvatar } from "@/app/_components/person-archive";
+import { TraineeAccountCard } from "@/app/_components/trainee-account-card";
 import { clubDate } from "@/lib/club-date";
 import { toMinorUnits } from "@/lib/payment-amount";
 
@@ -113,6 +114,7 @@ export default function MemberProfile() {
     </section>
     <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
     {tab === 1 && <PersonArchive type="member" id={id} />}
+    {tab === 0 && <TraineeAccountCard memberId={id} name={m.full_name} />}
     {tab === 0 && <section className="split-grid">
       <RecordList title="بيانات المتدرب" rows={[
         { a: "واتساب", b: m.whatsapp || m.phone || "—" },

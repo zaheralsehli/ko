@@ -30,7 +30,9 @@ export default function LoginPage() {
         setError(data.error || "تعذر الدخول.");
         return;
       }
-      router.push(data.role === "customer" ? "/shop" : `/portal/${data.role}`);
+      const next = new URLSearchParams(window.location.search).get("next");
+      if (next && next.startsWith("/") && !next.startsWith("//")) { router.push(next); return; }
+      router.push(data.role === "customer" ? "/me" : `/portal/${data.role}`);
     } catch {
       setError("تعذر الاتصال. حاول مرة أخرى.");
     } finally {
@@ -58,8 +60,9 @@ export default function LoginPage() {
           <p>أدخل حسابك للوصول إلى بوابتك الخاصة.</p>
         </div>
         <form method="post" onSubmit={submit}>
-          <label>البريد الإلكتروني<input name="email" type="email" autoComplete="email" placeholder="name@kofighters.com" required /></label>
-          <label>كلمة المرور<input name="password" type="password" autoComplete="current-password" placeholder="••••••••••" required /></label>
+          <label>اسم المستخدم أو البريد<input name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" placeholder="ko1001 أو name@kofighters.com" required /></label>
+          <label>كلمة المرور أو الرمز<input name="password" type="password" autoComplete="current-password" placeholder="••••••" required /></label>
+          <small className="login-hint">المتدرب: اسم المستخدم والرمز من ٦ أرقام اللي عطاك ياهن النادي.</small>
           {error && <p className="form-error">{error}</p>}
           <button type="submit" className="primary-button wide" disabled={!ready || loading}>
             {loading ? "جارِ التحقق…" : "دخول آمن"}

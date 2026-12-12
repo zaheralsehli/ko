@@ -34,13 +34,20 @@ export async function personAccess(request: Request, rawType: string, id: string
   else if (session.role === "customer") view = finance = type === "member" && session.memberId === id;
   else if (session.role === "coach") {
     const subject = type === "member" ? person.assigned_coach_id : id;
-    if (canSeeStaff(session, subject)) {
+    if (canSeeStaff(session, subject) || (type === "member" && await trainsInCourses(session, id))) {
       view = edit = true;
       finance = session.supervisor || (type === "staff" && session.staffId === id);
     }
   }
   if (!view) return { response: Response.json({ error: "لا تملك صلاحية هذا الملف." }, { status: 403 }) };
   return { access: { session, type, id, canEdit: edit, canSeeFinance: finance, person } };
+}
+
+/** A coach also covers trainees subscribed to the courses they teach. */
+export async function trainsInCourses(session: SessionProfile, memberId: string) {
+  if (session.role !== "coach" || !session.staffScope?.length) return false;
+  const response = await supabaseRest(`subscriptions?select=id,courses!inner(coach_id)&member_id=eq.${memberId}&courses.coach_id=in.(${session.staffScope.join(",")})&limit=1`);
+  return response.ok && (await response.json()).length > 0;
 }
 
 export function denied() {

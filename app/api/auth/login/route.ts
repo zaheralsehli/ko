@@ -2,15 +2,24 @@ import { NextResponse } from "next/server";
 import { authCookie, signInWithPassword } from "@/lib/supabase-auth";
 import { supabaseRest } from "@/lib/supabase-rest";
 import type { AppRole } from "@/lib/request-auth";
+import { isTraineeUsername, traineeEmail, traineePassword } from "@/lib/trainee-access";
 
 const roles: AppRole[] = ["admin", "coach", "investor", "customer"];
 
 export async function POST(request: Request) {
   try {
     const body = await request.json() as { email?: unknown; password?: unknown };
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    const password = typeof body.password === "string" ? body.password : "";
-    if (!email || !password) return NextResponse.json({ error: "أدخل البريد وكلمة المرور." }, { status: 400 });
+    const identifier = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    let password = typeof body.password === "string" ? body.password : "";
+    if (!identifier || !password) return NextResponse.json({ error: "أدخل اسم المستخدم أو البريد وكلمة المرور." }, { status: 400 });
+    let email = identifier;
+    if (!identifier.includes("@")) {
+      // Trainees sign in with a short username and a 6-digit PIN.
+      const pin = password.trim().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660));
+      if (!isTraineeUsername(identifier) || !/^\d{6}$/.test(pin)) return NextResponse.json({ error: "اسم المستخدم أو الرمز غير صحيح." }, { status: 401 });
+      email = traineeEmail(identifier);
+      password = traineePassword(identifier, pin);
+    }
     const login = await signInWithPassword(email, password);
     if (!login.ok) return NextResponse.json({ error: "بيانات الدخول غير صحيحة أو الحساب غير مفعّل." }, { status: 401 });
     const session = await login.json() as { access_token: string; user: { id: string } };

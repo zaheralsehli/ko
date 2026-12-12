@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ const links: Record<Role, Array<[string,string]>> = {
 };
 export default function Portal(){const params=useParams<{role:Role}>();const router=useRouter();const[profile,setProfile]=useState<Profile|null>(null);const[summary,setSummary]=useState<{kpis:{monthlyIncome:number;monthlyExpenses:number;netProfit:number}}|null>(null);const[message,setMessage]=useState("");const[showForm,setShowForm]=useState(false);
 useEffect(()=>{fetch("/api/auth/me").then(async response=>({ok:response.ok,data:await response.json()})).then(({ok,data})=>{
+  if(ok&&data.role==="customer"){router.replace("/me");return;}
   if(!ok||data.role!==params.role){router.replace("/login");return;}
   setProfile(data);
   if(data.role==="admin" || data.role==="investor") fetch("/api/finance/overview").then(async response=>{

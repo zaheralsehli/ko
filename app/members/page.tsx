@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
+import { BulkAccounts } from "@/app/_components/bulk-accounts";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
 import { clubDate } from "@/lib/club-date";
 
@@ -64,7 +65,8 @@ export default function MembersPage() {
         body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())) });
       const result = await response.json();
       if (!response.ok) { setNotice(result.error || "تعذر إضافة المتدرب."); return; }
-      window.location.assign(`/members/${result.member.id}?tab=subscription`);
+      if (result.account) sessionStorage.setItem(`ko-new-account-${result.member.id}`, JSON.stringify(result.account));
+      window.location.assign(`/members/${result.member.id}`);
     } catch { setNotice("تعذر الاتصال بالخادم."); }
     finally { setRenewing(false); }
   }
@@ -73,6 +75,7 @@ export default function MembersPage() {
 
   return <AdminShell title="إدارة المتدربين" subtitle="الاشتراكات والأرصدة والحضور" active="/members" action={canManage && <button className="primary-button" onClick={() => setAdding(value => !value)}>إضافة متدرب</button>}>
     {notice && <p className="notice">{notice}</p>}
+    {canManage && !supervisor && <BulkAccounts />}
     {adding && <article className="panel"><h2>متدرب جديد</h2><form className="data-form" onSubmit={addMember}>
       <label>الاسم<input name="full_name" required /></label>
       {supervisor && <label>الكوتش المسؤول<select name="assigned_coach_id" required defaultValue="">

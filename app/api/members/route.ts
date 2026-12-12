@@ -1,3 +1,4 @@
+import { issueTraineeAccount } from "@/lib/trainee-access";
 import { audit, text } from "@/lib/api-utils";
 import { requireRole, staffFilter, requireBilling, outsideDepartment } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
     const payload = { full_name: fullName, member_code: memberCode, phone: phone || null, whatsapp: text(body?.whatsapp,30) || phone || null, gender: session.supervisor ? (session.department === "women" ? "أنثى" : "ذكر") : text(body?.gender,20) || null, membership_status: "مبدئي", plan_name: "لم يحدد بعد", training_schedule: "يحدد لاحقاً", monthly_fee: 0, assigned_coach_id: assigned, goals: text(body?.goals,500) || null };
     const response = await supabaseRest("members", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload) }); if (!response.ok) throw new Error();
     const [member] = await response.json() as Array<{ id: string }>; await audit(auth.session?.id, "create_member", "members", member?.id, { memberCode });
-    return Response.json({ member }, { status: 201 });
+    // Every new trainee gets a simple login (username + 6-digit PIN) for their QR and info.
+    const account = member ? await issueTraineeAccount({ id: member.id, full_name: fullName, login_username: null }).catch(error => { console.error("members POST account", error); return null; }) : null;
+    return Response.json({ member, account: account && { username: account.username, pin: account.pin } }, { status: 201 });
   } catch { return Response.json({ error: "تعذر إضافة المتدرب." }, { status: 503 }); }
 }
