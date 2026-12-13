@@ -65,7 +65,23 @@ input::placeholder, textarea::placeholder { color: var(--ko-subtle); }
 /* Admin shell, data modules, tables, filters, and dialogs */
 .app-shell, .portal-page, .schedule-page, .today-page, .shop-page { background: var(--ko-page) !important; color: var(--ko-ink) !important; }
 .sidebar, .ko-dashboard .sidebar { background: var(--ko-ink-strong) !important; border-color: var(--ko-on-dark-line-subtle) !important; }
-.brand, .ko-dashboard .brand, .ko-dashboard .brand-mark, .ko-dashboard .club-switcher, .ko-dashboard .sidebar-bottom .profile { color: var(--ko-primary-contrast) !important; }
+.ko-dashboard .brand, .ko-dashboard .brand-mark, .ko-dashboard .club-switcher, .ko-dashboard .sidebar-bottom .profile { color: var(--ko-primary-contrast) !important; }
+.portal-top .brand { color: #805b19 !important; }
+.ko-dashboard {
+  --ko-primary: #805b19;
+  --ko-primary-hover: #604312;
+  --ko-accent: #a77a2b;
+  --ko-accent-strong: #745016;
+  --ko-accent-soft: #f3e6c9;
+  --ko-accent-overlay: rgb(201 164 92 / 19%);
+  --ko-focus: #906619;
+}
+.ko-dashboard .sidebar {
+  --ko-accent: var(--ko-gold);
+  --ko-focus: var(--ko-gold);
+}
+.ko-dashboard .sidebar .brand, .ko-dashboard-brand small, .ko-dashboard .sidebar .ko-menu-toggle { color: var(--ko-gold) !important; }
+.ko-dashboard .sidebar .avatar.owner { background: var(--ko-gold) !important; color: var(--ko-ink-strong) !important; }
 .brand-mark, .ko-dashboard .brand-mark { background: var(--ko-accent) !important; color: var(--ko-ink-strong) !important; box-shadow: none !important; }
 .brand-dot, .eyebrow, .ko-dashboard .eyebrow, .ko-kicker { color: var(--ko-accent-strong) !important; }
 .nav-item, .ko-dashboard .nav-item { color: var(--ko-on-dark-muted) !important; }

@@ -114,7 +114,7 @@
   .mobile-tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; z-index: 130; inset: auto 0 0 0; background: #120f0d; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 8%); }
   .mobile-tabbar a, .mobile-tabbar button { display: grid; justify-items: center; gap: 2px; color: rgb(255 248 238 / 70%); font: inherit; font-size: 11px; text-decoration: none; background: none; border: 0; min-height: 52px; padding: 4px 0; border-radius: 10px; cursor: pointer; }
   .mobile-tabbar span { font-size: 19px; line-height: 1; }
-  .mobile-tabbar a.active { color: #fff; background: rgb(200 64 43 / 28%); }
+  .mobile-tabbar a.active { color: #fff; background: var(--ko-accent-overlay); }
   .ko-dashboard .workspace { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .ko-dashboard .topbar { position: sticky; top: 0; z-index: 40; justify-content: flex-start !important; gap: 10px; }
   .ko-dashboard .topbar .date-chip { display: none !important; }
@@ -257,7 +257,7 @@
 .ko-menu-toggle {display:grid;place-items:center;width:42px;height:42px;border-radius:12px;color:#ece0c6;background:#ffffff09;border:1px solid #ffffff38;cursor:pointer;flex:none}
 .ko-menu-toggle:hover {background:#ffffff1c}
 .ko-menu-toggle:focus-visible,.ko-dashboard .sidebar a:focus-visible {outline:2px solid #ece0c6;outline-offset:-2px}
-.ko-menu-icon {flex:none;color:#e66d59}
+.ko-menu-icon {flex:none;color:var(--ko-gold)}
 .ko-dashboard .nav-item.active .ko-menu-icon {color:#fff}
 .ko-link-text {font:inherit}
 .ko-dashboard.ko-compact .sidebar {width:78px!important;padding:18px 10px!important}
