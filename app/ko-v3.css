@@ -272,3 +272,11 @@
 @media(prefers-reduced-motion:no-preference) and (min-width:721px){
   .ko-dashboard .sidebar {transition:width .18s ease}
 }
+
+.ko-portal-tools {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ko-portal-body {container-type:inline-size}
+.ko-portal-body .portal-stats,.ko-portal-body .portal-grid {max-width:none}
+.ko-portal-body .portal-stats {grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+@container (max-width:650px) {
+  .ko-portal-body .portal-grid {grid-template-columns:1fr}
+}
