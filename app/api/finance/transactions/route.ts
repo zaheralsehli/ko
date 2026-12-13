@@ -27,10 +27,14 @@ export async function GET(request: Request) {
   }
   try {
     const scope = await voucherScope(session);
-    let query = `financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,title,category,course_id&order=occurred_at.desc,id.asc&limit=200${scope ?? ""}`;
+    let query = `financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,title,category,course_id,members(full_name)&order=occurred_at.desc,id.asc&limit=200${scope ?? ""}`;
     if (status) query += `&status=eq.${status}`;
     if (type) query += `&voucher_type=eq.${type}`;
-    if (search) query += `&or=(voucher_number.ilike.*${encodeURIComponent(search)}*,title.ilike.*${encodeURIComponent(search)}*)`;
+    if (search) {
+      const term=encodeURIComponent(search);
+      query=query.replace("members(full_name)","members(full_name),matching:members()")+
+        `&matching.full_name=ilike.*${term}*&or=(voucher_number.ilike.*${term}*,title.ilike.*${term}*,matching.not.is.null)`;
+    }
     const json = async (path: string) => {
       const response = await supabaseRest(path);
       if (!response.ok) throw new Error();

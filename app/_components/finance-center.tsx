@@ -6,13 +6,15 @@ import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } 
 import { DailyDesk } from "./daily-desk";
 import { ExpenseReport } from "./expense-report";
 import { CoachPayoutForm, FinanceEntryForm, PartnerFinance, type FinanceAccount, type FinancePartner } from "@/app/_components/finance-entry-forms";
-import { clubDate } from "@/lib/club-date";
+import { clubDate,clubWeek } from "@/lib/club-date";
 
 type Voucher = {
+  members?:{full_name:string}|null;
   id: string; voucher_number: string; voucher_type: string; direction: string; status: string;
   amount: number; occurred_at: string; title: string; category: string;
 };
 type FinanceData = {
+  coachTotals?:Array<{id:string;name:string;earned:number;paid:number;due:number}>;
   comparison?:Array<{unit:string;gross:number;returned:number;out:number;remaining:number}>;
   supervisor?: boolean; department?: string; viewerRole: string; transactions?: Voucher[]; recent?: Voucher[];
   accounts?: FinanceAccount[]; partners?: FinancePartner[]; kpis?: Record<string, number>; pendingApprovals?: number;
@@ -40,8 +42,8 @@ function exportCsv(rows: Voucher[]) {
     const text = String(value);
     return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`;
   };
-  const content = ["رقم القسيمة,التاريخ,البيان,التصنيف,الحالة,المبلغ", ...rows.map(row =>
-    [row.voucher_number, row.occurred_at, row.title, labels[row.category] || row.category, labels[row.status] || row.status, row.amount].map(csv).join(",")
+  const content = ["المتدرب,رقم القسيمة,التاريخ,البيان,التصنيف,الحالة,المبلغ بالليرة الجديدة", ...rows.map(row =>
+    [row.members?.full_name||"",row.voucher_number, row.occurred_at, row.title, labels[row.category] || row.category, labels[row.status] || row.status, row.amount].map(csv).join(",")
   )].join("\n");
   const url = URL.createObjectURL(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
@@ -54,9 +56,9 @@ function exportCsv(rows: Voucher[]) {
 function VoucherTable({ rows }: { rows: Voucher[] }) {
   if (!rows.length) return <EmptyState title="لا توجد قيود" detail="ستظهر القيود والدفعات هنا." />;
   return <div className="data-table finance-table card-table">
-    <table><thead><tr><th>القسيمة</th><th>البيان</th><th>النوع</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead>
+    <table><thead><tr><th>المتدرب والسند</th><th>البيان</th><th>النوع</th><th>التاريخ</th><th>الحالة</th><th>المبلغ</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}>
-        <td data-label="القسيمة"><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
+        <td data-label="المتدرب والسند"><b>{row.members?.full_name||"—"}</b><br/><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
         <td data-label="البيان"><b>{row.title}</b><small>{labels[row.category] || row.category}</small></td>
         <td data-label="النوع">{labels[row.voucher_type] || row.voucher_type}</td>
         <td data-label="التاريخ">{new Date(row.occurred_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}</td>
@@ -114,10 +116,14 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
         href={path ? `/dashboard/finance/${path}` : "/dashboard/finance"}>{label}</Link>
     )}</nav>
     <div className="finance-filters">
-      {table ? <input value={q} onChange={event => setQ(event.target.value)} aria-label="بحث بالقيود" placeholder="بحث برقم القسيمة أو البيان" />
+      {table ? <input value={q} onChange={event => setQ(event.target.value)} aria-label="بحث بالقيود" placeholder="بحث باسم المتدرب أو رقم السند أو البيان" />
         : <><label>من<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
           <label>إلى<input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>
-          <button className="secondary-button" onClick={() => { const today = clubDate(); setFrom(`${today.slice(0, 7)}-01`); setTo(today); }}>هذا الشهر</button></>}
+          <button className="secondary-button" onClick={() => { const today = clubDate(); setFrom(`${today.slice(0, 7)}-01`); setTo(today); }}>هذا الشهر</button>
+          {["هذا الأسبوع","الأسبوع السابق"].map((label,i)=><button key={label} className="secondary-button" onClick={()=>{
+            const range=clubWeek(clubDate(),-i);
+            setFrom(range.start);setTo(range.end);
+          }}>{label}</button>)}</>}
       {(table || section === "reports") && <button className="secondary-button" onClick={() => exportCsv(rows)} disabled={!rows.length}>تنزيل القيود كجدول (إكسل)</button>}
       <button className="secondary-button" onClick={() => window.print()}>طباعة أو حفظ كملف</button>
     </div>
@@ -163,7 +169,13 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
         <span>عمولات مدفوعة<b>{money(overview.coachCommissionsPaid || 0)}</b></span>
         {!!overview.coachCommissionOverpaid && <span>زيادة صُرفت قبل الاسترداد<b>{money(overview.coachCommissionOverpaid)}</b></span>}
       </div></article>}
-      {section === "coaches" && admin && <CoachPayoutForm accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
+      {section==="coaches"&&<article className="panel full">
+        <h2>عمولات الفترة · {from} — {to}</h2>
+        <p>الأسبوع من السبت للجمعة. المدفوع هو ما صُرف من عمولات الفترة المحددة حتى الآن.</p>
+        {!data.coachTotals?.length&&<p>لا توجد عمولات في الفترة المختارة.</p>}
+        {data.coachTotals?.map(c=><div className="finance-account" key={c.id}><span>{c.name}<small>المكتسب {money(c.earned)} · المدفوع {money(c.paid)}</small></span><b>المتبقي {money(c.due)}</b></div>)}
+      </article>}
+      {section === "coaches" && admin && <CoachPayoutForm key={from+to} from={from} to={to} totals={data.coachTotals||[]} accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
       {section === "cashboxes" && (fullView || supervisor) && <DailyDesk admin={admin} accounts={accounts} payroll={false} refresh={refresh} revision={revision} />}
       {section === "partners" && (admin || data.viewerRole === "investor") && <PartnerFinance from={from} to={to}
         accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}

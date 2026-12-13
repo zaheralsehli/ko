@@ -6,7 +6,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 type Slot = { id: string; service_type: string; starts_at: string; ends_at: string; capacity: number; price: number; available: number; staff?: { full_name?: string; job_title?: string } | null };
 const types = [{ id: "private_training", label: "تدريب فردي" }, { id: "group_training", label: "تدريب مع مجموعة" }, { id: "consultation", label: "استشارة" }, { id: "online_training", label: "تدريب أونلاين" }] as const;
 const labels: Record<string, string> = Object.fromEntries(types.map(type => [type.id, type.label]));
-const money = (value: number) => `${new Intl.NumberFormat("ar-SY").format(Number(value || 0))} ل.س`;
+const money = (value: number) => `${new Intl.NumberFormat("ar-SY").format(Number(value || 0))} ل.س جديدة`;
 
 export default function BookingPage() {
   const [slots, setSlots] = useState<Slot[]>([]); const [filter, setFilter] = useState(""); const [selected, setSelected] = useState<Slot | null>(null); const [message, setMessage] = useState(""); const [loading, setLoading] = useState(true);

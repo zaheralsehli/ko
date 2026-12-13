@@ -38,3 +38,11 @@ export function clubMidnight(value: string) {
   const localClock = Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`);
   return new Date(2 * utcMidnight.valueOf() - localClock).toISOString();
 }
+
+export function clubWeek(date:string,offset=0){
+  const d=new Date(date+"T00:00:00Z");
+  d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+1)%7+offset*7);
+  const start=d.toISOString().slice(0,10);
+  d.setUTCDate(d.getUTCDate()+6);
+  return {start,end:d.toISOString().slice(0,10)};
+}

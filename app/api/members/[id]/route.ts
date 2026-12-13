@@ -18,7 +18,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const courseFilter = staffFilter(auth.session!, "courses.coach_id");
     const noteFilter = role === "coach" ? `${staffFilter(auth.session!)}&visibility=eq.coach` : "";
     const [subscriptions, payments, invoices, attendance, progress, measurements, notes] = await Promise.all([
-      supabaseRest(`subscriptions?select=*,${courseJoin}(id,name,course_code,monthly_price,schedule)&member_id=eq.${id}${courseFilter}&order=end_date.desc`),
+      supabaseRest(`subscriptions?select=*,${courseJoin}(id,name,course_code,monthly_price,schedule)&member_id=eq.${id}${courseFilter}&order=end_date.desc,created_at.desc,id.asc`),
       role === "coach" && !supervisor ? Response.json([]) : supabaseRest(`payments?select=*${billingJoin}&member_id=eq.${id}${courseFilter}&order=paid_at.desc`),
       role === "coach" && !supervisor ? Response.json([]) : supabaseRest(`invoices?select=*${billingJoin}&member_id=eq.${id}${courseFilter}&order=issued_at.desc`),
       supabaseRest(`attendance?select=*,${courseJoin}(name)&member_id=eq.${id}${courseFilter}&order=attended_at.desc&limit=50`),
@@ -30,7 +30,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const [subscriptionRows,paymentRows,invoiceRows,attendanceRows,progressRows,measurementRows,noteRows] = await Promise.all([subscriptions,payments,invoices,attendance,progress,measurements,notes].map(parse));
     const canManageBilling = supervisor || auth.session?.role === "admin";
     const assigned = supervisor ? `&coach_id=eq.${member.assigned_coach_id}` : "";
-    const courses = canManageBilling ? await supabaseRest(`courses?select=id,name,monthly_price${assigned}&status=eq.%D9%86%D8%B4%D8%B7&order=name.asc`).then(async response => {
+    const courses = canManageBilling ? await supabaseRest(`courses?select=id,name,coach_id,schedule,monthly_price${assigned}&status=eq.%D9%86%D8%B4%D8%B7&order=name.asc`).then(async response => {
       if (!response.ok) throw new Error();
       return response.json();
     }) : [];

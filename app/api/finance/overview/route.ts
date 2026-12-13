@@ -10,7 +10,7 @@ type Voucher = {
   expense_responsibility_allocations?: Array<{ allocation_amount: number; settlement_method: string }>;
 };
 type Account = { id: string; code: string; name: string; kind: string; balance: number; currency: string };
-type Commission = { accrued_amount: number; reversed_amount: number; paid_amount: number };
+type Commission = { coach_id:string; staff:{full_name:string}; accrued_amount: number; reversed_amount: number; paid_amount: number };
 type Invoice = { total: number; status: string; due_date: string | null; payments?: Array<{ amount: number }> };
 type Closing = { id: string; status: string; closing_date: string };
 
@@ -50,9 +50,9 @@ export async function GET(request: Request) {
   try {
     const scope = await voucherScope(session);
     const [vouchers, accounts, commissions, invoices, closings, payroll] = await Promise.all([
-      scope === null ? [] : rows<Voucher>(`financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,category,title,course_id,department,related_voucher_id${fullView ? ",expense_responsibility_allocations(allocation_amount,settlement_method)" : ""}${dateFilter("occurred_at")}${scope}&order=occurred_at.desc,id.asc`),
+      scope === null ? [] : rows<Voucher>(`financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,category,title,course_id,department,members(full_name),related_voucher_id${fullView ? ",expense_responsibility_allocations(allocation_amount,settlement_method)" : ""}${dateFilter("occurred_at")}${scope}&order=occurred_at.desc,id.asc`),
       session.supervisor ? rows<Account>(`department_balances?select=id,code,name,kind,balance,currency&department=eq.${session.department}&order=code.asc`) : fullView ? rows<Account>("finance_account_balances?select=id,code,name,kind,balance,currency&order=code.asc") : [],
-      commissionScope === null ? [] : rows<Commission>(`coach_commission_entries?select=accrued_amount,reversed_amount,paid_amount${dateFilter("created_at")}${commissionScope}&order=id.asc`),
+      commissionScope === null ? [] : rows<Commission>(`coach_commission_entries?select=coach_id,staff(full_name),accrued_amount,reversed_amount,paid_amount${dateFilter("created_at")}${commissionScope}&order=id.asc`),
       session.supervisor ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount),courses!inner(coach_id)${staffFilter(session,"courses.coach_id")}${dateFilter("issued_at")}&order=id.asc`) : fullView ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount)${dateFilter("issued_at")}&order=id.asc`) : [],
       fullView ? rows<Closing>("cash_days?select=id&closed_at=is.null&order=id.asc") : [],
       fullView ? rows<{amount:number}>(`monthly_payroll?select=amount&salary_month=gte.${from}&salary_month=lte.${to}&order=salary_month.asc,employee.asc`) : [],
@@ -80,7 +80,16 @@ export async function GET(request: Request) {
     }
     const topCourses = [...courseTotals].map(([courseId, amount]) => ({ courseId, amount }))
       .sort((a, b) => b.amount - a.amount).slice(0, 5);
+    const byCoach=new Map<string,{id:string;name:string;earned:number;paid:number;due:number}>();
+    for(const c of commissions){
+      const item=byCoach.get(c.coach_id)??{id:c.coach_id,name:c.staff.full_name,earned:0,paid:0,due:0};
+      item.earned+=Math.round((Number(c.accrued_amount)-Number(c.reversed_amount))*100);
+      item.paid+=Math.round(Number(c.paid_amount)*100);
+      item.due+=Math.max(0,Math.round((Number(c.accrued_amount)-Number(c.reversed_amount)-Number(c.paid_amount))*100));
+      byCoach.set(c.coach_id,item);
+    }
     return Response.json({
+      coachTotals:Array.from(byCoach.values(),c=>({...c,earned:c.earned/100,paid:c.paid/100,due:Math.min(c.due,Math.max(0,c.earned-c.paid))/100})),
       comparison: fullView ? ["men","women","office"].map(unit=>{
         const belongs=(v:Voucher)=>(v.department||"office")===unit;
         const gross=sum(income.filter(belongs),v=>v.amount);

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 type HomeData = { courses: Array<any>; products: Array<any>; coaches: Array<any>; achievements: Array<any>; settings: Record<string, string> };
-const money = (value: number) => `${new Intl.NumberFormat("ar-SY").format(Number(value || 0))} ل.س`;
+const money = (value: number) => `${new Intl.NumberFormat("ar-SY").format(Number(value || 0))} ل.س جديدة`;
 
 export default function KOHome() {
   const [data, setData] = useState<HomeData | null>(null); const [error, setError] = useState("");

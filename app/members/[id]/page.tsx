@@ -14,7 +14,7 @@ import { toMinorUnits } from "@/lib/payment-amount";
 type Detail = {
   member: Record<string, any>; subscriptions: any[]; invoices: any[]; payments: any[]; attendance: any[];
   progress: any[]; measurements: any[]; notes: any[];
-  canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; monthly_price: number }>;
+  canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; coach_id:string; schedule:string; monthly_price: number }>;
 };
 const tabs = ["نظرة عامة", "الأرشيف والبطولات", "الاشتراكات", "الحضور", "المدفوعات", "التقدم", "الملاحظات"];
 const paymentMethods = ["نقدي", "تحويل بنكي", "محفظة إلكترونية"];
@@ -129,6 +129,21 @@ export default function MemberProfile() {
     </section>}
     {tab === 2 && <section className="split-grid">
       <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
+      {data.canManageBilling && data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).map(s=>{
+        const choices=data.courses.filter(c=>c.coach_id===m.assigned_coach_id&&c.id!==s.course_id);
+        return <article className="panel" key={s.id}><h2>تغيير التوقيت بدون دفعة</h2>
+          <p>{s.courses?.name} · حتى {s.end_date}</p>
+          {choices.length?<form className="data-form" onSubmit={e=>{
+            e.preventDefault();
+            const courseId=new FormData(e.currentTarget).get("courseId");
+            void save(`/api/members/${id}/move-time`,{subscriptionId:s.id,oldCourse:s.course_id,courseId},"تم تغيير الموعد مع الحفاظ على الدفعات وتاريخ الانتهاء.");
+          }}>
+            <label>الموعد الجديد<select required name="courseId" defaultValue=""><option value="">اختر موعداً لنفس الكابتن</option>
+              {choices.map(c=><option key={c.id} value={c.id}>{c.name} · {c.schedule}</option>)}</select></label>
+            <button className="primary-button" disabled={saving}>حفظ التوقيت فقط</button>
+          </form>:<p>لا يوجد موعد بديل لدى هذا الكابتن.</p>}
+        </article>;
+      })}
       {data.canManageBilling && (course ? <article className="panel">
         <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
         <form className="data-form" onSubmit={renew}>

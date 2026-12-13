@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { clubDate } from "@/lib/club-date";
+import { clubDate,clubWeek } from "@/lib/club-date";
 import { money } from "@/app/_components/admin-shell";
 import { ExpenseCategoryField, type CategoryChoice } from "@/app/_components/expense-category-field";
 
@@ -108,7 +108,11 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
   </section>;
 }
 
-export function CoachPayoutForm({ accounts, onSaved }: { accounts: FinanceAccount[]; onSaved: () => void }) {
+export function CoachPayoutForm({ accounts, onSaved,from,to,totals }: { from:string;to:string;totals:{id:string;due:number}[];accounts: FinanceAccount[]; onSaved: () => void }) {
+  const week=clubWeek(from||clubDate());
+  const weekly=from===week.start&&to===week.end;
+  const [coach,setCoach]=useState("");
+  const due=totals.find(c=>c.id===coach)?.due??0;
   const [coaches, setCoaches] = useState<Array<{ id: string; full_name: string }>>([]);
   const [notice, setNotice] = useState("");
   const { submit, busy, error } = useFinanceSubmission();
@@ -123,7 +127,8 @@ export function CoachPayoutForm({ accounts, onSaved }: { accounts: FinanceAccoun
   }, []);
 
   return <article className="panel full">
-    <h2>صرف مستحقات كابتن</h2>
+    <h2>{weekly?"صرف دفعة أسبوعية":"صرف مستحقات كابتن"}</h2>
+    <p>{weekly?`من ${from} حتى ${to} · الصرف من عمولات هذا الأسبوع فقط`:"الصرف العام يسدد الأقدم أولاً. اختر هذا الأسبوع أو الأسبوع السابق من أعلى الصفحة لصرف أسبوع محدد."}</p>
     <form className="data-form" onSubmit={async event => {
       event.preventDefault();
       const formElement = event.currentTarget;
@@ -133,19 +138,20 @@ export function CoachPayoutForm({ accounts, onSaved }: { accounts: FinanceAccoun
       setNotice("");
       const method = account.code === "WALLET-MAIN" ? "محفظة إلكترونية" : account.kind === "bank" ? "تحويل بنكي" : "نقدي";
       const result = await submit("/api/finance/coaches/payout", {
-        coachId: form.get("coach"), sourceAccountId: account.id, amount: Number(form.get("amount")),
+        weekStart:weekly?from:undefined,coachId: form.get("coach"), sourceAccountId: account.id, amount: Number(form.get("amount")),
         note: form.get("note"), method,
       });
-      if (result) { formElement.reset(); setNotice("تم تسجيل الصرف مع السند."); onSaved(); }
+      if (result) { formElement.reset(); setCoach("");setNotice("تم تسجيل الصرف مع السند."); onSaved(); }
     }}>
-      <label>الكابتن<select name="coach" defaultValue="" required><option value="">اختر الكابتن</option>
+      <label>الكابتن<select name="coach" value={coach} onChange={e=>setCoach(e.target.value)} required><option value="">اختر الكابتن</option>
         {coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.full_name}</option>)}
       </select></label>
       <AccountSelect name="source" label="حساب الصرف" accounts={accounts} />
-      <label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      {weekly&&coach&&<p>متبقي الأسبوع {money(due)}</p>}
+      <label>المبلغ<input key={coach} name="amount" type="number" min="0.01" max={weekly?due:undefined} defaultValue={weekly&&due?due:""} step="0.01" required /></label>
       <label>ملاحظة<input name="note" maxLength={500} /></label>
       {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
-      <button className="primary-button" disabled={busy || !coaches.length || !accounts.length}>{busy ? "جارِ التسجيل…" : "تسجيل الصرف"}</button>
+      <button className="primary-button" disabled={busy || (weekly&&!due) || !coaches.length || !accounts.length}>{busy ? "جارِ التسجيل…" : "تسجيل الصرف"}</button>
     </form>
   </article>;
 }
