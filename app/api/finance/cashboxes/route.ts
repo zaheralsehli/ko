@@ -28,7 +28,7 @@ const errors:Record<string,string> = {
  "Existing day":"يوجد يوم مفتوح أو تم إقفال اليوم بالفعل.",
  "Invalid day":"تحقق من الجلسة والمبلغ المعدود.",
  "Explain difference":"اكتب سبب فرق الجرد قبل الإقفال.",
- "Review required":"راجع فرق الجرد أو أحدث إقفال قبل الاستلام.",
+ "Review required":"أكّد العد الفعلي وطابق مبلغ الاستلام مع أحدث إقفال.",
  "Already paid":"صُرف راتب هذا الشهر مسبقاً.",
  "Approved period":"سبق اعتماد توزيع أرباح هذه الفترة.",
  "Insufficient account balance":"رصيد الحساب غير كافٍ.",
@@ -52,11 +52,11 @@ export async function POST(request: Request) {
     rpc="pay_salary";
     fields={p_actor:s.id,p_employee:b.employee,p_month:date,p_account:b.account};
   } else {
-    if (!["open","close","receive"].includes(b.action)||!["office","men","women"].includes(b.unit)) return invalid();
+    if (!["open","close","recount","receive"].includes(b.action)||!["office","men","women"].includes(b.unit)) return invalid();
     if (s.supervisor && (s.department!==b.unit||b.action==="receive")) return outsideDepartment();
     if (b.action!=="open"&&!isUuid(text(b.id))) return invalid();
-    if (b.action==="close" && (typeof b.counted!=="number"||!Number.isFinite(b.counted)||b.counted<0||b.counted>999999999999||Number(b.counted.toFixed(2))!==b.counted)) return invalid();
-    fields={p_actor:s.id,p_unit:b.unit,p_action:b.action,p_id:b.action==="open"?null:b.id,p_count:b.action==="close"?b.counted:null,p_note:text(b.note,500)};
+    if (b.action!=="open" && (typeof b.counted!=="number"||!Number.isFinite(b.counted)||b.counted<0||b.counted>999999999999||Number(b.counted.toFixed(2))!==b.counted)) return invalid();
+    fields={p_actor:s.id,p_unit:b.unit,p_action:b.action,p_id:b.action==="open"?null:b.id,p_count:b.action!=="open"?b.counted:null,p_note:text(b.note,500)};
   }
   try {
     assertWriteAccess();

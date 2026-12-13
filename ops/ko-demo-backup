@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+base=/var/backups/ko-demo/daily
+install -d -m 700 "$base"
+exec 9>"$base/.lock"
+flock -n 9
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+work=$(mktemp -d "$base/.partial.XXXXXXXX")
+runuser -u postgres -- pg_dump -Fc -p 5542 -d ko_december > "$work/db.dump"
+pg_restore -l "$work/db.dump" >/dev/null
+tar -C /var/lib/ko-demo -czf "$work/uploads.tar.gz" uploads
+tar -tzf "$work/uploads.tar.gz" >/dev/null
+readlink -f /var/www/ko-demo/current > "$work/release"
+(cd "$work" && sha256sum db.dump uploads.tar.gz release > SHA256SUMS && sha256sum -c SHA256SUMS)
+mv -T "$work" "$base/$stamp"
+echo "$base/$stamp"

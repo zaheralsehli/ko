@@ -4,7 +4,7 @@ import { FormEvent,useEffect,useState } from "react";
 import { money } from "./admin-shell";
 import type { FinanceAccount } from "./finance-entry-forms";
 
-type Day={id:string;unit:string;business_day:string;opened_at:string;closed_at:string|null;opening:number;expected:number;counted:number;explanation:string;received_at:string|null};
+type Day={counts:{at:string;amount:number;note:string}[];original_count:number|null;id:string;unit:string;business_day:string;opened_at:string;closed_at:string|null;opening:number;expected:number;counted:number;explanation:string;received_at:string|null};
 type Pay={employee:string;salary_month:string;amount:number;full_name:string;voucher:string|null;voucher_number:string};
 type State={today:string;days:Day[];balances:{unit:string;balance:number}[];salaries:Pay[]};
 const labels:Record<string,string>={office:"الإدارة",men:"الشباب",women:"النساء"};
@@ -75,15 +75,37 @@ export function DailyDesk({admin,accounts,payroll,refresh,revision}:{admin:boole
     <label>سبب الفرق إن وجد<input name="note" maxLength={500}/></label>
     <button disabled={busy} className="primary-button">إقفال الصندوق</button>
    </form>}
-   {admin&&unit!=="office"&&d?.closed_at&&!d.received_at&&d.counted>0&&d.counted===d.expected&&<button disabled={busy} className="secondary-button" onClick={()=>run({action:"receive",unit,id:d.id},"هل استلمت "+money(d.counted)+" من "+labels[unit]+"؟")}>تأكيد استلام {money(d.counted)}</button>}
+   {d?.closed_at&&!d.received_at&&<>
+    <p>المتوقع {money(d.expected)} · {d.counts.length ? "آخر عدّ "+money(d.counted) : "بانتظار العدّ الفعلي"}</p>
+    {!!d.counts.length&&d.counted!==d.expected&&<p role="alert">فرق {money(d.counted-d.expected)} · راجع الجرد قبل التسليم</p>}
+    {(admin||balances.length===1)&&<details open={!d.counts.length}>
+     <summary>تسجيل العدّ الفعلي أو إعادة الجرد</summary>
+     <form className="data-form" onSubmit={e=>{
+       e.preventDefault();const f=new FormData(e.currentTarget);const counted=Number(f.get("counted"));
+       void run({action:"recount",unit,id:d.id,counted,note:f.get("note")},"تأكيد عدّ "+money(counted)+" فعلياً؟ الفرق "+money(counted-d.expected));
+     }} key={d.id+d.counts.length}>
+      <label>المبلغ بعد العدّ<input type="number" name="counted" required min="0" step="0.01"/></label>
+      <label>سبب الفرق أو التصحيح<input name="note" maxLength={500}/></label>
+      <button className="secondary-button" disabled={busy}>حفظ الجرد</button>
+     </form>
+    </details>}
+    {admin&&unit!=="office"&&d.counts.length>0&&d.counted>0&&d.counted===d.expected&&<form className="data-form" onSubmit={e=>{
+      e.preventDefault();const counted=Number(new FormData(e.currentTarget).get("received"));
+      void run({action:"receive",unit,id:d.id,counted},"هل استلمت فعلياً "+money(counted)+" من "+labels[unit]+"؟");
+    }}>
+     <label>النقد المستلم فعلياً<input type="number" min="0.01" step="0.01" required name="received"/></label>
+     <button disabled={busy} className="primary-button">تأكيد استلام الإدارة</button>
+    </form>}
+   </>}
   </article>;
  })}
  <h3>سجل الفتح والإقفال · آخر ١٢٠ جلسة</h3>
  {days.map(d=><div key={d.id} className="finance-account"><span>{labels[d.unit]} · {d.business_day}
  <small>فتح {time(d.opened_at)} بمبلغ {money(d.opening)}</small>
  <small>إقفال {time(d.closed_at)} {d.received_at&&" · استلام "+time(d.received_at)}</small>
- {d.closed_at&&<small>المتوقع {money(d.expected)} · المعدود {money(d.counted)} · الفرق {money(d.counted-d.expected)} {d.explanation}</small>}</span>
- <b>{!d.closed_at?"مفتوح":d.counted!==d.expected?"فرق للمراجعة":d.received_at?"تم الاستلام":"مقفل"}</b></div>)}
+ {d.closed_at&&<small>المتوقع {money(d.expected)} {d.original_count!=null&&" · رقم الإقفال السابق "+money(d.original_count)} {d.explanation}
+ {d.counts.map((c,i)=><small key={i}>{time(c.at)} · المعدود {money(c.amount)} · الفرق {money(c.amount-d.expected)} {c.note}</small>)}</small>}</span>
+ <b>{!d.closed_at?"مفتوح":!d.received_at&&!d.counts.length?"بانتظار العدّ":d.counted!==d.expected?"فرق للمراجعة":d.received_at?"تم الاستلام":"مقفل"}</b></div>)}
  </>}
  </section>;
 }

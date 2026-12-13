@@ -1,0 +1,9 @@
+[Unit]
+Description=KO demo database and uploads snapshot
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ko-demo-backup
+UMask=0077
+Nice=10
