@@ -1,3 +1,22 @@
 import Image from "next/image";
 import Link from "next/link";
-export default function Contact(){return <main className="ko-site"><header className="ko-nav"><Link href="/" className="ko-brand"><Image src="/ko-logo.png" alt="KO" width={48} height={48}/><span>KO<span>•</span></span></Link><Link className="ko-login" href="/">الرئيسية</Link></header><section className="ko-section intro"><p className="ko-kicker">تواصل معنا</p><h1>ابدأ أول حصة لك مع KO.</h1><p>للاستفسار عن الدورات أو التسجيل أو المنتجات، تواصل مع استقبال النادي عبر واتساب.</p><a className="ko-btn primary" href="https://wa.me/963933000000?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8C%20KO%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%A7%D9%84%D8%A7%D8%B3%D8%AA%D9%81%D8%B3%D8%A7%D8%B1%20%D8%B9%D9%86%20%D8%A7%D9%84%D8%AA%D8%B3%D8%AC%D9%8A%D9%84.">مراسلة واتساب</a><p className="ko-empty">يمكن للإدارة تغيير رقم التواصل من إعدادات النادي عند تفعيل بيانات التواصل.</p></section></main>}
+
+const clubPhone = "+963 947 823 402";
+const digits = clubPhone.replace(/\D/g, "");
+const message = encodeURIComponent("مرحباً KO، أريد الاستفسار عن التسجيل.");
+
+export default function Contact() {
+  return <main className="ko-site">
+    <header className="ko-nav">
+      <Link href="/" className="ko-brand"><Image src="/ko-logo.png" alt="KO" width={48} height={48}/><span>KO<span>•</span></span></Link>
+      <Link className="ko-login" href="/">الرئيسية</Link>
+    </header>
+    <section className="ko-section intro">
+      <p className="ko-kicker">تواصل معنا</p>
+      <h1>ابدأ أول حصة لك مع KO.</h1>
+      <p>للاستفسار عن الدورات أو التسجيل أو المنتجات، تواصل مع استقبال النادي عبر واتساب.</p>
+      <a className="ko-btn primary" href={`https://wa.me/${digits}?text=${message}`}>مراسلة واتساب</a>
+      <p>أو اتصل بنا على <a dir="ltr" href={`tel:+${digits}`}>{clubPhone}</a></p>
+    </section>
+  </main>;
+}
