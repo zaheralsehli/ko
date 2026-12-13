@@ -249,3 +249,26 @@
   .bulk-accounts { position: absolute; inset: 0; }
   .bulk-accounts button { display: none !important; }
 }
+
+/* The compact rail keeps the same links and access rules as the full menu. */
+.ko-dashboard .sidebar {overflow-y:auto;scrollbar-width:thin}
+.ko-menu-head {display:flex;align-items:center;justify-content:space-between;gap:6px;padding-bottom:22px}
+.ko-menu-head .ko-dashboard-brand {padding:0!important}
+.ko-menu-toggle {display:grid;place-items:center;width:42px;height:42px;border-radius:12px;color:#ece0c6;background:#ffffff09;border:1px solid #ffffff38;cursor:pointer;flex:none}
+.ko-menu-toggle:hover {background:#ffffff1c}
+.ko-menu-toggle:focus-visible,.ko-dashboard .sidebar a:focus-visible {outline:2px solid #ece0c6;outline-offset:-2px}
+.ko-menu-icon {flex:none;color:#e66d59}
+.ko-dashboard .nav-item.active .ko-menu-icon {color:#fff}
+.ko-link-text {font:inherit}
+.ko-dashboard.ko-compact .sidebar {width:78px!important;padding:18px 10px!important}
+.ko-compact .ko-menu-head {flex-direction:column;gap:14px;padding-bottom:16px}
+.ko-compact .sidebar .ko-dashboard-brand span,.ko-dashboard.ko-compact .sidebar .club-switcher,
+.ko-compact .sidebar .ko-link-text,.ko-compact .sidebar .profile div {display:none!important}
+.ko-dashboard.ko-compact .sidebar .nav-item,.ko-dashboard.ko-compact .sidebar .profile {justify-content:center;padding-inline:0;gap:0}
+.ko-compact .sidebar .nav-item {min-height:46px}
+@media(max-width:720px){
+  .ko-dashboard.ko-compact .sidebar {padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+}
+@media(prefers-reduced-motion:no-preference) and (min-width:721px){
+  .ko-dashboard .sidebar {transition:width .18s ease}
+}
