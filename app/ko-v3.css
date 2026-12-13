@@ -280,3 +280,8 @@
 @container (max-width:650px) {
   .ko-portal-body .portal-grid {grid-template-columns:1fr}
 }
+
+.term-summary { display:grid; gap:4px; padding:10px 14px; background:var(--ko-accent-soft); color:var(--ko-ink); border-radius:10px; font-size:14px; }
+.term-summary bdi { font-weight:700; }
+.renewal-modal { max-height:calc(100dvh - 44px); overflow-y:auto; }
+.renewal-modal .term-summary { margin-block:10px; }

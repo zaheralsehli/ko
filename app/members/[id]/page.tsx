@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/purity */
 
+import { MembershipTerm } from "@/app/_components/membership-term";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -23,7 +24,8 @@ export default function MemberProfile() {
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "subscription" ? 2 : 0);
+  const [created] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("created") === "1");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState("");
@@ -40,13 +42,6 @@ export default function MemberProfile() {
     void load(request.signal);
     return () => request.abort();
   }, [load]);
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("tab") === "subscription") {
-      const timer = window.setTimeout(() => setTab(2), 0);
-      return () => window.clearTimeout(timer);
-    }
-  }, []);
-
   async function save(path: string, body: Record<string, unknown>, successMessage: string) {
     if (saving) return;
     const draft = JSON.stringify([path, body]);
@@ -114,7 +109,7 @@ export default function MemberProfile() {
     </section>
     <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
     {tab === 1 && <PersonArchive type="member" id={id} />}
-    {tab === 0 && <TraineeAccountCard memberId={id} name={m.full_name} />}
+    {(tab === 0 || (created && !current && tab === 2)) && <TraineeAccountCard memberId={id} name={m.full_name} />}
     {tab === 0 && <section className="split-grid">
       <RecordList title="بيانات المتدرب" rows={[
         { a: "واتساب", b: m.whatsapp || m.phone || "—" },
@@ -150,8 +145,8 @@ export default function MemberProfile() {
           <label>الدورة<select name="courseId" value={course.id} onChange={event => setSelectedCourse(event.target.value)}>
             {data.courses.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select></label>
-          <label>تاريخ الانتهاء<input name="endDate" type="date" min={clubDate()} defaultValue={clubDate(new Date(Date.now() + 30 * 86400000))} required /></label>
-          <label>المبلغ<input key={course.id} name="amount" type="number" min="0.01" step="0.01" defaultValue={current?.course_id === course.id ? current.amount || course.monthly_price : course.monthly_price} required /></label>
+          <MembershipTerm key={course.id + ":" + m.renewal_date}
+            renewal={m.renewal_date ?? null} price={course.monthly_price} />
           <label>حالة الدفع<select name="paid"><option value="yes">مدفوع الآن</option><option value="no">فاتورة بانتظار الدفع</option></select></label>
           <PaymentMethod />
           <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>

@@ -46,6 +46,17 @@ export async function POST(request: Request) {
       const coach = await supabaseRest(`staff?select=id&id=eq.${assigned}&supervises=eq.false`);
       if (!coach.ok || !(await coach.json()).length) return outsideDepartment();
     }
+    // Keep the same department boundary as the list, including for duplicate hints.
+    const existing = async (field: "full_name" | "phone", value: string) => {
+      const scope = staffFilter(session, "assigned_coach_id");
+      const matches = await supabaseRest(`members?select=id,full_name&${field}=eq.${encodeURIComponent(value)}${scope}&order=id.asc&limit=1`, { cache: "no-store" });
+      if (!matches.ok) throw new Error("Duplicate check failed");
+      return (await matches.json())[0];
+    };
+    const duplicate = (phone && await existing("phone", phone)) || await existing("full_name", fullName);
+    if (duplicate && body?.duplicateId !== duplicate.id) {
+      return Response.json({ duplicate, error: "يوجد ملف بنفس الاسم أو الهاتف." }, { status: 409 });
+    }
     const memberCode = `MEM-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const payload = { full_name: fullName, member_code: memberCode, phone: phone || null, whatsapp: text(body?.whatsapp,30) || phone || null, gender: session.supervisor ? (session.department === "women" ? "أنثى" : "ذكر") : text(body?.gender,20) || null, membership_status: "مبدئي", plan_name: "لم يحدد بعد", training_schedule: "يحدد لاحقاً", monthly_fee: 0, assigned_coach_id: assigned, goals: text(body?.goals,500) || null };
     const response = await supabaseRest("members", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload) }); if (!response.ok) throw new Error();
