@@ -1,3 +1,4 @@
+import { clubMidnight,isCalendarDate } from "@/lib/club-date";
 import { audit, amount, isUuid, text } from "@/lib/api-utils";
 import { requireRole, staffFilter, getSessionProfile } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
 
   try {
     const filters = ["select=id,coach_id,service_type,starts_at,ends_at,capacity,price,meeting_url,status,approval_note,created_at,staff(id,full_name,job_title,avatar_url)", "order=starts_at.asc", "limit=250"];
+    if (privateScope&&query.get("upcoming")==="1") filters.push(`ends_at=gt.${encodeURIComponent(new Date().toISOString())}`);
     if (!privateScope) filters.push("status=eq.approved", `starts_at=gt.${encodeURIComponent(new Date().toISOString())}`);
     if (!privateScope) filters[0] = filters[0].replace("meeting_url,status,approval_note,", "status,");
     if (viewer?.staffScope) filters.push(staffFilter(viewer).slice(1));
@@ -50,7 +52,14 @@ export async function POST(request: Request) {
   const coachId = text(body?.coachId, 40); const serviceType = text(body?.serviceType, 40); const startsAt = text(body?.startsAt, 40); const endsAt = text(body?.endsAt, 40);
   const capacity = amount(body?.capacity, true) ?? 1; const price = Number(body?.price ?? 0);
   if (!isUuid(coachId) || !validService(serviceType) || !startsAt || !endsAt || !Number.isFinite(price) || price < 0) return Response.json({ error: "أدخل بيانات الموعد بشكل صحيح." }, { status: 400 });
-  const start = new Date(startsAt); const end = new Date(endsAt);
+  function slotTime(raw:string){
+    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw))return new Date(raw);
+    const date=raw.slice(0,10);
+    const h=Number(raw.slice(11,13)),m=Number(raw.slice(14));
+    if(!isCalendarDate(date)||h>23||m>59)return new Date(NaN);
+    return new Date(Date.parse(clubMidnight(date))+(h*60+m)*60000);
+  }
+  const start=slotTime(startsAt); const end=slotTime(endsAt);
   if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf()) || start <= new Date() || end <= start || capacity < 1 || capacity > 30) return Response.json({ error: "تحقق من الوقت والسعة؛ يجب أن يكون الموعد مستقبلياً." }, { status: 400 });
   if (auth.session?.role === "coach" && auth.session.staffId !== coachId) return Response.json({ error: "يمكنك إضافة أوقاتك المتاحة فقط." }, { status: 403 });
   try {

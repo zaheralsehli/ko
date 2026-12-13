@@ -1,3 +1,4 @@
+import { clubDate, nextCalendarDate } from "@/lib/club-date";
 import { issueTraineeAccount } from "@/lib/trainee-access";
 import { audit, text } from "@/lib/api-utils";
 import { requireRole, staffFilter, requireBilling, outsideDepartment } from "@/lib/request-auth";
@@ -8,6 +9,11 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams; const q = text(params.get("q")); const status = text(params.get("status"));
   try {
     const filters = ["select=id,member_code,full_name,phone,whatsapp,membership_status,renewal_date,monthly_fee,assigned_coach_id,avatar_url,staff:staff!members_assigned_coach_id_fkey(full_name)", "order=created_at.desc", "limit=200"];
+    if (params.get("renewals")==="soon") {
+      const today=clubDate();
+      filters[1]="order=renewal_date.asc,id.asc";
+      filters.push("renewal_date=gte."+today,"renewal_date=lte."+nextCalendarDate(nextCalendarDate(nextCalendarDate(today))),"membership_status=eq."+encodeURIComponent("نشط"));
+    }
     if (q) filters.push(`or=(full_name.ilike.*${encodeURIComponent(q)}*,member_code.ilike.*${encodeURIComponent(q)}*,phone.ilike.*${encodeURIComponent(q)}*)`);
     if (status) filters.push(`membership_status=eq.${encodeURIComponent(status)}`);
     if (auth.session?.role === "coach") filters.push(staffFilter(auth.session, "assigned_coach_id").slice(1));

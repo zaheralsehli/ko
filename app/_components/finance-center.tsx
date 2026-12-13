@@ -13,6 +13,7 @@ type Voucher = {
   amount: number; occurred_at: string; title: string; category: string;
 };
 type FinanceData = {
+  comparison?:Array<{unit:string;gross:number;returned:number;out:number;remaining:number}>;
   supervisor?: boolean; department?: string; viewerRole: string; transactions?: Voucher[]; recent?: Voucher[];
   accounts?: FinanceAccount[]; partners?: FinancePartner[]; kpis?: Record<string, number>; pendingApprovals?: number;
 };
@@ -128,6 +129,16 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
       {openingMetrics.length > 0 && <section className="finance-kpis">{openingMetrics.map(([label, key]) =>
         <article className="finance-kpi" key={key}><small>{label}</small><strong>{money(overview[key] || 0)}</strong></article>
       )}</section>}
+      {fullView&&data.comparison&&<article className="panel">
+        <div className="panel-heading"><h2>مقارنة الأقسام</h2><Link href="/dashboard/finance/cashboxes">الجرد والاستلام</Link></div>
+        <p>نتيجة النادي بعد الرواتب والعمولات المستحقة · <strong>{money(overview.actualNet||0)}</strong></p>
+        <div className="finance-mini-grid">{data.comparison.map(item=><span key={item.unit}>
+          <b>{item.unit==="men"?"الشباب":item.unit==="women"?"النساء":"الإدارة والمشترك"}</b>
+          الإيرادات {money(item.gross)}<br/>الاستردادات {money(item.returned)}<br/>المصروفات المدفوعة {money(item.out)}
+          <b>صافي الحركة {money(item.remaining)}</b>
+        </span>)}</div>
+        <small>صافي الحركة حسب تاريخ القبض والصرف. تُحتسب الرواتب في نتيجة النادي حسب شهر الاستحقاق، ولا يدخل تسليم الصندوق ضمن الإيرادات.</small>
+      </article>}
       <section className="finance-two">
         <article className="panel"><div className="panel-heading"><h2>أحدث القيود</h2><Link href="/dashboard/finance/transactions">كل القيود ←</Link></div><VoucherTable rows={rows} /></article>
         {supervisor && <article className="panel"><h2>أرصدة القسم</h2><AccountBalances accounts={accounts} /></article>}

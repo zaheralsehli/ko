@@ -26,18 +26,19 @@ export default function MembersPage() {
   const [quickRenewal, setQuickRenewal] = useState<Member | null>(null);
   const [renewing, setRenewing] = useState(false);
   const [notice, setNotice] = useState("");
+  const [soon,setSoon]=useState(false);
   const [canManage, setCanManage] = useState(false);
   const [coaches, setCoaches] = useState<Array<{id:string; full_name:string}>>([]);
   const [supervisor, setSupervisor] = useState(false);
   const [adding, setAdding] = useState(false);
   const retry = useRef<{ draft: string; key: string } | null>(null);
 
-  const load = () => fetch(`/api/members?q=${encodeURIComponent(query)}&status=${encodeURIComponent(status)}`)
+  const load = (signal?:AbortSignal) => fetch(`/api/members?renewals=${soon?"soon":"all"}&q=${encodeURIComponent(query)}&status=${encodeURIComponent(soon?"":status)}`,{signal})
     .then(async response => ({ ok: response.ok, data: await response.json() }))
-    .then(({ ok, data }) => { if (!ok) throw new Error(); setCoaches(data.coaches ?? []); setSupervisor(data.supervisor); setRows(data.members); setCanManage(data.canManage); setState("ready"); });
+    .then(({ ok, data }) => { if(signal?.aborted)return; if (!ok) throw new Error(); setCoaches(data.coaches ?? []); setSupervisor(data.supervisor); setRows(data.members); setCanManage(data.canManage); setState("ready"); });
 
-  useEffect(() => { let cancelled = false; load().catch(() => !cancelled && setState("error")); return () => { cancelled = true; }; // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, status]);
+  useEffect(() => { const c=new AbortController(); load(c.signal).catch(() => !c.signal.aborted && setState("error")); return () => c.abort(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, status, soon]);
 
   async function renewQuick(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -76,6 +77,13 @@ export default function MembersPage() {
   return <AdminShell title="إدارة المتدربين" subtitle="الاشتراكات والأرصدة والحضور" active="/members" action={canManage && <button className="primary-button" onClick={() => setAdding(value => !value)}>إضافة متدرب</button>}>
     {notice && <p className="notice">{notice}</p>}
     {canManage && !supervisor && <BulkAccounts />}
+    {canManage&&<section className="panel">
+      <button className={soon?"primary-button":"secondary-button"} aria-pressed={soon} onClick={()=>{setStatus("");setQuery("");setRows([]);setSoon(v=>!v)}}>{soon?"عرض جميع المتدربين":"تذكير التجديد · اليوم والثلاثة أيام القادمة"}</button>
+      {soon&&<><p>راجع الرسالة في واتساب قبل الإرسال. لن يرسل النظام شيئاً تلقائياً.</p>
+        {state==="ready"&&rows.map(row=><div key={row.id} className="finance-account"><span>{row.full_name}<small>{row.renewal_date}</small></span>
+         <WhatsAppAction phone={row.whatsapp||row.phone} name={row.full_name} label="فتح التذكير" message={`مرحباً ${row.full_name}، نذكّرك بأن موعد تجديد اشتراكك في نادي KO Fighters هو ${row.renewal_date}. إذا حابب تجدّد، تواصل معنا. شكراً!`}/>
+        </div>)}</>}
+    </section>}
     {adding && <article className="panel"><h2>متدرب جديد</h2><form className="data-form" onSubmit={addMember}>
       <label>الاسم<input name="full_name" required /></label>
       {supervisor && <label>الكوتش المسؤول<select name="assigned_coach_id" required defaultValue="">
@@ -86,7 +94,7 @@ export default function MembersPage() {
       <label>الأهداف<input name="goals" /></label>
       <button className="primary-button" disabled={renewing}>فتح الملف وتسجيل الاشتراك</button>
     </form></article>}
-    <div className="data-toolbar"><input aria-label="بحث في المتدربين" value={query} onChange={event => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الرقم أو الهاتف" /><select aria-label="فلترة الحالة" value={status} onChange={event => setStatus(event.target.value)}><option value="">كل الحالات</option><option>نشط</option><option>مبدئي</option><option>بانتظار الدفع</option><option>موقوف</option></select></div>
+    <div className="data-toolbar"><input aria-label="بحث في المتدربين" value={query} onChange={event => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الرقم أو الهاتف" /><select disabled={soon} aria-label="فلترة الحالة" value={status} onChange={event => setStatus(event.target.value)}><option value="">كل الحالات</option><option>نشط</option><option>مبدئي</option><option>بانتظار الدفع</option><option>موقوف</option></select></div>
     {content}
     {quickRenewal && <div className="modal-backdrop"><section className="modal" role="dialog" aria-modal="true" aria-labelledby="quick-renewal-title"><button className="modal-close" aria-label="إغلاق" onClick={() => setQuickRenewal(null)}>×</button><form onSubmit={renewQuick}><p className="eyebrow">تجديد سريع</p><h2 id="quick-renewal-title">{quickRenewal.full_name}</h2><p>{quickRenewal.subscription?.courses?.name} · {quickRenewal.renewal_date || "اشتراك جديد"}</p><label>تاريخ الانتهاء<input name="endDate" type="date" defaultValue={defaultEndDate(quickRenewal)} required /></label><label>المبلغ<input name="amount" type="number" min="0.01" step="0.01" defaultValue={quickRenewal.subscription?.amount || quickRenewal.monthly_fee} required /></label><label>طريقة الدفع<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>محفظة إلكترونية</option></select></label><label className="check-field"><input name="paid" type="checkbox" defaultChecked />تم القبض الآن وتسجيل الدفعة</label><button className="primary-button wide" disabled={renewing}>{renewing ? "جارِ التجديد…" : "تأكيد التجديد"}</button></form></section></div>}
   </AdminShell>;
