@@ -6,7 +6,7 @@ import { money } from "@/app/_components/admin-shell";
 import { PersonArchive } from "@/app/_components/person-archive";
 
 type Me = {
-  member: { id: string; full_name: string; member_code: string | null; login_username: string | null; avatar_url: string | null; belt: string | null; sport: string | null; weight_kg: number | null; staff: { full_name: string } | null };
+  member: { resume_on?: string | null; id: string; full_name: string; member_code: string | null; login_username: string | null; avatar_url: string | null; belt: string | null; sport: string | null; weight_kg: number | null; staff: { full_name: string } | null };
   subscription: { start_date: string; end_date: string; amount: number; daysLeft: number; courses: { name: string; staff: { full_name: string } | null } | null } | null;
   lastSubscription: { end_date: string; courses: { name: string } | null } | null;
   attendance: Array<{ attended_at: string; method: string; status: string; courses: { name: string } | null }>;
@@ -46,8 +46,8 @@ export default function TraineeHome() {
       <button type="button" onClick={logout}>خروج</button>
     </header>
 
-    <section className={`trainee-status ${sub ? (sub.daysLeft <= 5 ? "ending" : "active") : "expired"}`}>
-      {sub ? <>
+    <section className={`trainee-status ${m.resume_on ? "ending" : sub ? (sub.daysLeft <= 5 ? "ending" : "active") : "expired"}`}>
+      {m.resume_on ? <><b>اشتراكك مجمّد</b><span>العودة يوم {m.resume_on}</span></> : sub ? <>
         <b>اشتراكك فعّال</b>
         <span>{sub.courses?.name}{sub.courses?.staff ? ` · ${sub.courses.staff.full_name}` : ""}</span>
         <small>{sub.daysLeft === 0 ? "ينتهي اليوم" : `باقي ${sub.daysLeft} يوم · ينتهي ${sub.end_date}`}</small>
@@ -64,7 +64,7 @@ export default function TraineeHome() {
       <button className={tab === "profile" ? "active" : ""} onClick={() => setTab("profile")}>ملفي</button>
     </nav>
 
-    {tab === "qr" && <section className="trainee-card trainee-qr">
+    {tab === "qr" && !m.resume_on && <section className="trainee-card trainee-qr">
       <div className="qr-box" dangerouslySetInnerHTML={{ __html: data.qr }} />
       <p>اعرض هالكود للكابتن على الباب ليسجّل حضورك.</p>
       <small>نصيحة: خود لقطة شاشة للكود لتفتحه بسرعة حتى بدون إنترنت.</small>

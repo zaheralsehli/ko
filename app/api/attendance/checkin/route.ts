@@ -4,7 +4,7 @@ import { getSessionProfile, requireRole } from "@/lib/request-auth";
 import { assertWriteAccess, supabaseRest } from "@/lib/supabase-rest";
 import { codeFromScan, parseQrCode } from "@/lib/trainee-access";
 
-type Member = { id: string; full_name: string; member_code: string | null; avatar_url: string | null; qr_version: number; membership_status: string; assigned_coach_id: string | null };
+type Member = { resume_on: string | null; id: string; full_name: string; member_code: string | null; avatar_url: string | null; qr_version: number; membership_status: string; assigned_coach_id: string | null };
 
 // Staff scan a trainee's QR at the door: records today's attendance and shows the subscription state.
 export async function POST(request: Request) {
@@ -17,11 +17,12 @@ export async function POST(request: Request) {
   if (!parsed) return Response.json({ error: "الكود غير صالح. اطلب من المتدرب فتح الكود من حسابه." }, { status: 400 });
   try {
     assertWriteAccess();
-    const read = await supabaseRest(`members?select=id,full_name,member_code,avatar_url,qr_version,membership_status,assigned_coach_id&id=eq.${parsed.memberId}&limit=1`);
+    const read = await supabaseRest(`members?select=id,full_name,member_code,avatar_url,qr_version,resume_on,membership_status,assigned_coach_id&id=eq.${parsed.memberId}&limit=1`);
     if (!read.ok) throw new Error("member read failed");
     const [member] = await read.json() as Member[];
     if (!member) return Response.json({ error: "المتدرب غير موجود." }, { status: 404 });
     if (member.qr_version !== parsed.version) return Response.json({ error: "هذا الكود قديم وتم إيقافه. افتح الكود الجديد من حساب المتدرب." }, { status: 410 });
+    if (member.resume_on && member.resume_on > clubDate()) return Response.json({ error:"الاشتراك مجمّد حالياً." }, {status:409});
     const record = await supabaseRest("rpc/record_qr_attendance", { method: "POST", body: JSON.stringify({ p_member: member.id, p_actor: session.id }) });
     if (!record.ok) throw new Error(await record.text());
     const result = await record.json() as { already: boolean; attended_at: string };

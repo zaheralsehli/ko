@@ -9,7 +9,7 @@ import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
 import { PersonArchive, PersonAvatar } from "@/app/_components/person-archive";
 import { TraineeAccountCard } from "@/app/_components/trainee-account-card";
-import { clubDate } from "@/lib/club-date";
+import { clubDate, nextCalendarDate } from "@/lib/club-date";
 import { toMinorUnits } from "@/lib/payment-amount";
 
 type Detail = {
@@ -76,6 +76,7 @@ export default function MemberProfile() {
     const paid = form.get("paid") === "yes";
     void save(`/api/members/${id}/renew`, {
       courseId: form.get("courseId"), endDate: form.get("endDate"),
+      months: Number(form.get("months")), discount: Number(form.get("discount")), discountReason: form.get("discountReason"),
       amount: Number(form.get("amount")), paid, method: form.get("method"),
     }, paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
   }
@@ -90,6 +91,7 @@ export default function MemberProfile() {
   if (loading) return <AdminShell title="ملف المتدرب" active="/members"><LoadingState /></AdminShell>;
   if (!data) return <AdminShell title="ملف المتدرب" active="/members"><ErrorState message="تعذر تحميل الملف أو لا تملك صلاحية الوصول إليه." /></AdminShell>;
   const m = data.member;
+  const frozen = m.resume_on > clubDate();
   const current = data.subscriptions.find(s => s.status === "نشط" || s.status === "بانتظار الدفع") ?? data.subscriptions[0];
   const course = data.courses.find(row => row.id === (selectedCourse || current?.course_id)) ?? data.courses[0];
   const invoice = data.invoices.find(row => row.id === selectedInvoice && row.amountDue > 0);
@@ -98,14 +100,14 @@ export default function MemberProfile() {
   return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
     <div className="profile-hero">
       <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
-      <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {m.membership_status}</p></div>
+      <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {frozen ? "مجمّد حتى " + m.resume_on : m.membership_status}</p></div>
       <div className="profile-actions"><Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
     {notice && <div className="notice" role="status">{notice}</div>}
     <section className="data-grid">
       <Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} />
       <Stat label="موعد التجديد" value={m.renewal_date || "—"} detail={current?.courses?.schedule || m.training_schedule} />
-      <Stat label="الرسوم الحالية" value={money(current?.amount ?? m.monthly_fee)} detail={m.membership_status} />
+      <Stat label="الرسوم الحالية" value={money(current?.amount ?? m.monthly_fee)} detail={frozen ? "مجمّد" : m.membership_status} />
     </section>
     <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
     {tab === 1 && <PersonArchive type="member" id={id} />}
@@ -124,7 +126,26 @@ export default function MemberProfile() {
     </section>}
     {tab === 2 && <section className="split-grid">
       <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
-      {data.canManageBilling && data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).map(s=>{
+      {data.canManageBilling && (frozen || (current?.status === "نشط" && current.end_date >= clubDate())) &&
+        <article className="panel"><h2>{frozen ? "الاشتراك مجمّد" : "تجميد الاشتراك"}</h2>
+          {frozen ? <>
+            <p>العودة تلقائياً يوم {m.resume_on}. موعد التجديد بعد التمديد {m.renewal_date}.</p>
+            <button type="button" className="secondary-button" disabled={saving} onClick={() => {
+              if (confirm("استئناف الاشتراك اليوم واحتساب أيام التجميد الفعلية فقط؟"))
+                void save(`/api/members/${id}/freeze`,{action:"resume"},"تم استئناف الاشتراك وتحديث موعد التجديد.");
+            }}>استئناف اليوم</button>
+          </> : <form className="data-form" onSubmit={event => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            void save(`/api/members/${id}/freeze`,{action:"freeze",resumeOn:form.get("resumeOn"),reason:form.get("reason")},"تم التجميد وتمديد الاشتراك.");
+          }}>
+            <p>يتوقف الحضور والتجديد من اليوم لكل اشتراكات المتدرب النشطة وتُضاف أيام التوقف إلى المدة.</p>
+            <label>أول يوم عودة<input name="resumeOn" type="date" min={nextCalendarDate(clubDate())} required /></label>
+            <label>سبب التجميد<input name="reason" maxLength={300} required /></label>
+            <button className="secondary-button" disabled={saving}>تأكيد التجميد</button>
+          </form>}
+        </article>}
+      {data.canManageBilling && !frozen && data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).map(s=>{
         const choices=data.courses.filter(c=>c.coach_id===m.assigned_coach_id&&c.id!==s.course_id);
         return <article className="panel" key={s.id}><h2>تغيير التوقيت بدون دفعة</h2>
           <p>{s.courses?.name} · حتى {s.end_date}</p>
@@ -139,7 +160,7 @@ export default function MemberProfile() {
           </form>:<p>لا يوجد موعد بديل لدى هذا الكابتن.</p>}
         </article>;
       })}
-      {data.canManageBilling && (course ? <article className="panel">
+      {data.canManageBilling && !frozen && (course ? <article className="panel">
         <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
         <form className="data-form" onSubmit={renew}>
           <label>الدورة<select name="courseId" value={course.id} onChange={event => setSelectedCourse(event.target.value)}>
@@ -158,6 +179,7 @@ export default function MemberProfile() {
       <article className="panel"><h2>الفواتير</h2>
         {data.invoices.length ? <div className="data-list">{data.invoices.map(row => <div key={row.id}>
           <b>{row.invoice_number}</b>
+          {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
           <span>{row.title} · {money(row.total)} · {row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
             <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>

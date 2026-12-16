@@ -32,6 +32,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const result = await response.json();
       if (response.ok) return Response.json({ attendanceId: result });
       if (result.message === "Course access denied") return Response.json({ error: "لا تملك صلاحية هذه الدورة." }, { status: 403 });
+      if (result.message === "Membership frozen") return Response.json({error:"الاشتراك مجمّد."},{status:409});
       if (result.message === "Invalid attendance") return Response.json({ error: "اختَر تاريخ الحصة الصحيح ومتدربًا باشتراك نشط في ذلك التاريخ." }, { status: 400 });
       throw new Error();
     }

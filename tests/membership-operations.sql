@@ -1,0 +1,41 @@
+-- Run only against an isolated, empty KO demo clone with its roster and rates.
+begin;
+set local request.jwt.claim.role='service_role';
+set local request.jwt.claims='{"role":"service_role"}';
+do $checks$
+declare mid uuid; course courses%rowtype; a jsonb; b jsonb; k text:=gen_random_uuid()::text; day date:=(now() at time zone 'Asia/Damascus')::date; actor uuid; other uuid; finish date;
+begin
+select * into strict course from courses where monthly_price>0 and status='نشط' and coach_id is not null order by monthly_price desc limit 1;
+select p.id into strict actor from profiles p join staff s on p.staff_id=s.id join staff c on c.id=course.coach_id where s.supervises and c.department=s.department and p.active limit 1;
+select p.id into strict other from profiles p join staff s on p.staff_id=s.id join staff c on c.id=course.coach_id where s.supervises and c.department<>s.department and p.active limit 1;
+insert into members(full_name,member_code,assigned_coach_id,membership_status,monthly_fee,plan_name,training_schedule) values ('Test KO','QA-FREEZE',course.coach_id,'مبدئي',0,'test','test') returning id into mid;
+finish:=day+31;
+a:=renew_membership(mid,course.id,finish,course.monthly_price,true,'نقدي',k);
+begin perform ko_freeze(mid,other,day+7,'test','x');raise exception 'scope failed';exception when others then if sqlerrm<>'Denied' then raise;end if;end;
+assert ko_freeze(mid,actor,day+7,'test','freeze-a')=finish+7;
+assert ko_freeze(mid,actor,day+7,'test','freeze-a')=finish+7;
+begin perform record_qr_attendance(mid,actor);raise exception 'attendance failed';exception when others then if sqlerrm<>'Membership frozen' then raise;end if;end;
+begin perform renew_membership(mid,course.id,finish+60,1000,false,'نقدي','blocked');raise exception 'renewal failed';exception when others then if sqlerrm<>'Membership frozen' then raise;end if;end;
+assert ko_freeze(mid,actor,null,'','resume-a')=finish;
+assert (select end_date from subscriptions where member_id=mid)=finish;
+assert (select count(*) from payments where member_id=mid)=1;
+perform record_qr_attendance(mid,actor);
+raise notice 'freeze, replay, scope, QR block, renewal block, resume, payment checks passed';
+k:=gen_random_uuid()::text;
+begin perform ko_renew(mid,course.id,finish+30,1000,true,'نقدي',k,1000,'bad',actor,0); raise exception 'full discount accepted';exception when others then if sqlerrm<>'Invalid discount' then raise;end if;end;
+begin perform ko_renew(mid,course.id,finish+30,1000,true,'نقدي',k,200,'',actor,0); raise exception 'reason missing';exception when others then if sqlerrm<>'Discount reason required' then raise;end if;end;
+a:=ko_renew(mid,course.id,finish+60,course.monthly_price*2,true,'نقدي',k,200,'test',actor,2);
+b:=ko_renew(mid,course.id,finish+60,course.monthly_price*2,true,'نقدي',k,200,'test',actor,2);
+assert (b->>'idempotent')::boolean;
+assert exists(select from invoices where id=(a->>'invoice_id')::uuid and total=course.monthly_price*2-200 and discount_amount=200 and discount_reason='test');
+assert exists(select from payments where id=(a->>'payment_id')::uuid and amount=course.monthly_price*2-200);
+assert exists(select from financial_vouchers where payment_id=(a->>'payment_id')::uuid and amount=course.monthly_price*2-200);
+assert not exists(select from coach_commission_entries where payment_id=(a->>'payment_id')::uuid and paid_revenue<>course.monthly_price*2-200);
+raise notice 'commission rows %',(select count(*) from coach_commission_entries where payment_id=(a->>'payment_id')::uuid);
+a:=ko_renew(mid,course.id,finish+90,course.monthly_price-100,false,'نقدي','invoice-test',0,'manual',actor,1);
+assert exists(select from invoices where id=(a->>'invoice_id')::uuid and total=course.monthly_price-100 and status='issued' and discount_amount=100);
+assert (select count(*) from payments where member_id=mid)=2;
+assert (select count(*) from audit_logs where action='membership_discount')=2;
+raise notice 'paid + pending discounts, manual reduction, reason, full discount rejection, voucher, replay OK';
+end $checks$;
+rollback;
