@@ -330,3 +330,12 @@
   .mg-cards strong {font-size:20px}
   .mg-chart {gap:3px}
 }
+
+.ko-mgmt .ko-month {padding:8px 18px;overflow-wrap:anywhere}
+.ko-month .mg-row {font-size:15px}
+.ko-month summary {cursor:pointer;color:var(--ko-accent-strong);padding:6px 0}
+.ko-month form {display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:0 0 12px}
+.ko-month form p {flex-basis:100%}
+.ko-month label {flex:1 1 270px;display:grid;gap:4px;min-width:0}
+.ko-month input {border:1px solid var(--ko-line-strong);padding:10px;border-radius:8px;width:100%;min-width:0}
+.ko-month [role=alert] {color:var(--ko-danger);font-weight:bold}

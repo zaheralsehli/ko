@@ -81,6 +81,7 @@ export async function POST(request: Request) {
     const response = await supabaseRest(`rpc/${rpc}`, { method: "POST", body: JSON.stringify(fields) });
     const result = await response.json();
     if (response.ok) return Response.json({ result });
+    if (result.message === "Month closed") return Response.json({error:"الشهر المالي مقفل. راجع الإدارة لإعادة فتحه قبل التعديل."},{status:409});
     const messages: Record<string, string> = {
       "Period overlaps an approved distribution": "الفترة تتداخل مع توزيع معتمد.",
       "Partner shares change inside the period": "النسب تغيّرت ضمن الفترة. قسّمها حسب تاريخ سريان النسبة.",

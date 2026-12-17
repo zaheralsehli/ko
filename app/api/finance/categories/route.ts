@@ -74,6 +74,7 @@ export async function POST(request: Request) {
         method: "POST", body: JSON.stringify({ p_from: from, p_into: into, p_actor: session.id }),
       });
       const result = await response.json();
+      if (!response.ok && (await response.clone().json()).message==="Month closed") return Response.json({error:"الشهر المالي مقفل. راجع الإدارة لإعادة فتحه قبل التعديل."},{status:409});
       if (!response.ok) return Response.json({ error: "تعذر الدمج. تأكد أن التصنيفين فعّالان." }, { status: 400 });
       return Response.json(result);
     }

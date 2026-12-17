@@ -23,6 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     const result = await response.json();
     if (response.ok) return Response.json({ voucher: result }, { status: 201 });
+    if (result.message === "Month closed") return Response.json({error:"الشهر المالي مقفل. راجع الإدارة لإعادة فتحه قبل التعديل."},{status:409});
     if (result.message === "Payment not found") return Response.json({ error: "الدفعة غير موجودة." }, { status: 404 });
     const conflicts: Record<string, string> = {
       "Refund exceeds the payment": "المبلغ يتجاوز المتاح للاسترداد.",

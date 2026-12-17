@@ -63,6 +63,7 @@ export async function POST(request: Request) {
     const r=await supabaseRest("rpc/"+rpc,{method:"POST",body:JSON.stringify(fields)});
     const result=await r.json();
     if (r.ok) return Response.json({result});
+    if (result.message === "Month closed") return Response.json({error:"الشهر المالي مقفل. راجع الإدارة لإعادة فتحه قبل التعديل."},{status:409});
     return Response.json({error:errors[result.message]||"تعذر اعتماد العملية. راجع البيانات."},{status:409});
   } catch { return Response.json({error:"تعذر تنفيذ العملية."},{status:503}); }
 }

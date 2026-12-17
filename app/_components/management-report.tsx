@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { MonthClosing } from "./month-closing";
 import Link from "next/link";
 import { clubDate } from "@/lib/club-date";
 import { periodForMonth, type incomeReport, type memberCounts } from "@/lib/management-report";
@@ -40,7 +41,7 @@ export function ManagementReport() {
       <button className="secondary-button" onClick={reset}>تحديث</button>
     </div>
     {error ? <p role="alert">تعذّر تحميل التقرير. اضغط تحديث لإعادة المحاولة.</p>
-      : result ? <Summary data={result}/> : <p role="status">جارٍ تحميل أرقام النادي…</p>}
+      : result ? <><MonthClosing key={month} month={month} onSaved={reset}/><Summary data={result}/></> : <p role="status">جارٍ تحميل أرقام النادي…</p>}
   </section>;
 }
 

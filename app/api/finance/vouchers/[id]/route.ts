@@ -30,7 +30,11 @@ export async function POST(request:Request,{params}:{params:Promise<{id:string}>
     assertWriteAccess(); const body=await request.json() as {action?:string;reason?:string};
     if(body.action!=="void" || !body.reason?.trim()) return Response.json({error:"A void reason is required."},{status:400});
     const response=await supabaseRest("rpc/finance_void_voucher",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({p_voucher_id:id,p_reason:body.reason.trim(),p_actor_id:auth.session!.id})});
-    if(!response.ok) throw new Error(await response.text());
+    if(!response.ok) {
+      const result=await response.json();
+      if(result.message==="Month closed") return Response.json({error:"الشهر المالي مقفل. راجع الإدارة لإعادة فتحه قبل التعديل."},{status:409});
+      return Response.json({error:"لا يمكن عكس هذا السند."},{status:409});
+    }
     return Response.json({reversalVoucherId:await response.json()});
   } catch { return Response.json({error:"Unable to reverse this voucher."},{status:503}); }
 }
