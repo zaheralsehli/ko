@@ -1,3 +1,4 @@
+import { memberCounts, incomeReport, periodForMonth, type MemberState, type TeamRow } from "@/lib/management-report";
 import { clubDate, clubMidnight, isCalendarDate, nextCalendarDate } from "@/lib/club-date";
 import { POSTED_VOUCHER_STATUSES, voucherScope } from "@/lib/finance-access";
 import { requireRole, staffFilter } from "@/lib/request-auth";
@@ -6,7 +7,7 @@ import { supabaseRest } from "@/lib/supabase-rest";
 type Voucher = {
   id: string; voucher_number: string; voucher_type: string; direction: string; status: string;
   amount: number; currency: string; occurred_at: string; category: string; title: string;
-  department?: string|null; course_id?: string | null; related_voucher_id?: string | null;
+  coach_id?: string|null; department?: string|null; course_id?: string | null; related_voucher_id?: string | null;
   expense_responsibility_allocations?: Array<{ allocation_amount: number; settlement_method: string }>;
 };
 type Account = { id: string; code: string; name: string; kind: string; balance: number; currency: string };
@@ -45,17 +46,26 @@ export async function GET(request: Request) {
   const end = clubMidnight(nextCalendarDate(to));
   const dateFilter = (column: string) => `&${column}=gte.${start}&${column}=lt.${end}`;
   const fullView = session.role === "admin" || session.role === "investor";
+  const dashboard = searchParams.get("dashboard") === "1";
+  if (dashboard && !fullView) return Response.json({error:"لصفحة الإدارة فقط."},{status:403});
+  if (dashboard && (from.slice(0,7)>today.slice(0,7) || !from.endsWith("-01") || to!==periodForMonth(from.slice(0,7),today).to))
+    return Response.json({error:"اختر شهراً حتى الشهر الحالي."},{status:400});
   const commissionScope = fullView ? "" : session.role === "coach" && session.staffId ? staffFilter(session) : null;
 
   try {
     const scope = await voucherScope(session);
-    const [vouchers, accounts, commissions, invoices, closings, payroll] = await Promise.all([
-      scope === null ? [] : rows<Voucher>(`financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,category,title,course_id,department,members(full_name),related_voucher_id${fullView ? ",expense_responsibility_allocations(allocation_amount,settlement_method)" : ""}${dateFilter("occurred_at")}${scope}&order=occurred_at.desc,id.asc`),
+    const [vouchers, accounts, commissions, invoices, closings, payroll, members, team, preview] = await Promise.all([
+      scope === null ? [] : rows<Voucher>(`financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,category,title,course_id,department,${dashboard ? "coach_id" : "members(full_name)"},related_voucher_id${fullView ? ",expense_responsibility_allocations(allocation_amount,settlement_method)" : ""}${dateFilter("occurred_at")}${scope}&order=occurred_at.desc,id.asc`),
       session.supervisor ? rows<Account>(`department_balances?select=id,code,name,kind,balance,currency&department=eq.${session.department}&order=code.asc`) : fullView ? rows<Account>("finance_account_balances?select=id,code,name,kind,balance,currency&order=code.asc") : [],
       commissionScope === null ? [] : rows<Commission>(`coach_commission_entries?select=coach_id,staff(full_name),accrued_amount,reversed_amount,paid_amount${dateFilter("created_at")}${commissionScope}&order=id.asc`),
       session.supervisor ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount),courses!inner(coach_id)${staffFilter(session,"courses.coach_id")}${dateFilter("issued_at")}&order=id.asc`) : fullView ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount)${dateFilter("issued_at")}&order=id.asc`) : [],
       fullView ? rows<Closing>("cash_days?select=id&closed_at=is.null&order=id.asc") : [],
       fullView ? rows<{amount:number}>(`monthly_payroll?select=amount&salary_month=gte.${from}&salary_month=lte.${to}&order=salary_month.asc,employee.asc`) : [],
+      dashboard ? rows<MemberState>("members?select=membership_status,renewal_date,resume_on&order=id.asc") : [],
+      dashboard ? rows<TeamRow>("staff?select=id,full_name&supervises=eq.false&order=id.asc") : [],
+      dashboard ? supabaseRest("rpc/finance_partner_distribution_preview", {
+        method:"POST", body:JSON.stringify({p_start:from,p_end:to})
+      }).then(async r=>{ if (!r.ok) throw new Error("Partner preview failed"); return r.json(); }) : null,
     ]);
     const posted = vouchers.filter(voucher => postedStatuses.has(voucher.status)
       && !(voucher.voucher_type === "adjustment" && voucher.related_voucher_id));
@@ -88,8 +98,15 @@ export async function GET(request: Request) {
       item.due+=Math.max(0,Math.round((Number(c.accrued_amount)-Number(c.reversed_amount)-Number(c.paid_amount))*100));
       byCoach.set(c.coach_id,item);
     }
+    const coachTotals = Array.from(byCoach.values(),c=>({...c,earned:c.earned/100,paid:c.paid/100,due:Math.min(c.due,Math.max(0,c.earned-c.paid))/100}));
+    const report = dashboard ? {
+      today, counts:memberCounts(members,today),
+      ...incomeReport(from,to,income.map(v=>({day:clubDate(new Date(v.occurred_at)),amount:v.amount,coach_id:v.coach_id})),team,coachTotals),
+      partners:preview.partners, distributable:preview.distributable_net_profit,
+      commissionEarned
+    } : undefined;
     return Response.json({
-      coachTotals:Array.from(byCoach.values(),c=>({...c,earned:c.earned/100,paid:c.paid/100,due:Math.min(c.due,Math.max(0,c.earned-c.paid))/100})),
+      report, coachTotals,
       comparison: fullView ? ["men","women","office"].map(unit=>{
         const belongs=(v:Voucher)=>(v.department||"office")===unit;
         const gross=sum(income.filter(belongs),v=>v.amount);
@@ -114,7 +131,7 @@ export async function GET(request: Request) {
         outstandingInvoices: sum(unpaid, i => Math.max(0, Number(i.total) - sum(i.payments ?? [], p => p.amount))),
         overdueInvoices: unpaid.filter(i => i.due_date && i.due_date < today).length,
       },
-      accounts, closings, recent: vouchers.slice(0, 12), topCourses,
+      ...(dashboard ? {} : {accounts, closings, recent: vouchers.slice(0, 12), topCourses}),
       pendingApprovals: vouchers.filter(v => v.status === "pending_approval").length,
     });
   } catch {
