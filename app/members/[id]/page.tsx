@@ -3,6 +3,7 @@
 
 import { CoachTransfer } from "@/app/_components/coach-transfer";
 import { MembershipTerm } from "@/app/_components/membership-term";
+import { ClubMessage } from "@/app/_components/club-message";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
@@ -29,6 +30,7 @@ export default function MemberProfile() {
   const [created] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("created") === "1");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [receipt, setReceipt] = useState("");
   const [selectedCourse, setSelectedCourse] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState("");
   const [selectedPayment, setSelectedPayment] = useState("");
@@ -48,6 +50,7 @@ export default function MemberProfile() {
     const draft = JSON.stringify([path, body]);
     if (request.current?.draft !== draft) request.current = { draft, key: crypto.randomUUID() };
     setSaving(true);
+    setReceipt("");
     setNotice("");
     try {
       const response = await fetch(path, {
@@ -64,6 +67,7 @@ export default function MemberProfile() {
       setSelectedInvoice("");
       setSelectedPayment("");
       setNotice(successMessage);
+      setReceipt(result.payment?.payment_id || result.renewal?.payment_id || "");
       await load();
     } catch {
       setNotice("تعذر الاتصال. أعد إرسال نفس البيانات للمحاولة.");
@@ -103,9 +107,10 @@ export default function MemberProfile() {
     <div className="profile-hero">
       <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
       <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {frozen ? "مجمّد حتى " + m.resume_on : m.membership_status}</p></div>
-      <div className="profile-actions"><Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
+      <div className="profile-actions">
+        {data.canManageBilling && !frozen && m.renewal_date && ["نشط","منتهي"].includes(m.membership_status) && <ClubMessage memberId={id} renewal={m.renewal_date} />}<Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
-    {notice && <div className="notice" role="status">{notice}</div>}
+    {notice && <div className="notice" role="status">{notice} {receipt && data.canManageBilling && <ClubMessage memberId={id} paymentId={receipt} />}</div>}
     <section className="data-grid">
       <Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} />
       <Stat label="موعد التجديد" value={m.renewal_date || "—"} detail={current?.courses?.schedule || m.training_schedule} />
@@ -210,6 +215,8 @@ export default function MemberProfile() {
       <article className="panel"><h2>الدفعات المسجلة</h2>
         {data.payments.length ? <div className="data-list">{data.payments.map(row => <div key={row.id}>
           <b>{money(row.amount)} · {row.method}</b>
+          <span>{row.invoice_number} · {clubDate(new Date(row.paid_at))}</span>
+          {data.canManageBilling && !Number(row.refunded_amount) && <ClubMessage memberId={id} paymentId={row.id} />}
           {!!Number(row.refunded_amount) && <span>مسترد {money(row.refunded_amount)}</span>}
           {data.canManageBilling && toMinorUnits(row.amount) > toMinorUnits(row.refunded_amount ?? 0) && <button className="secondary-button"
             onClick={() => { setSelectedInvoice(""); setSelectedPayment(row.id); }}>استرداد</button>}
