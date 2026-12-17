@@ -77,7 +77,7 @@ export default function CourseDetails() {
     <section className="data-grid">
       <article className="panel"><h3>الحالة</h3><StatusBadge>{c.status}</StatusBadge><p>{c.short_description}</p></article>
       <article className="panel"><h3>الكابتن</h3><p>{c.staff?.full_name || "غير محدد"}</p></article>
-      {data.canTrack && <article className="panel"><h3>السعة والاشتراك</h3><strong>{activeMembers.length} / {c.capacity}</strong><p>{money(data.revenue)} قيمة الاشتراكات النشطة</p></article>}
+      {data.canTrack && <article className="panel"><h3>السعة والاشتراك</h3><strong>{activeMembers.length} / {c.capacity}</strong><p>{money(data.revenue)} صافي الدفعات المحصّلة للدورة</p></article>}
     </section>
     {data.canTrack && <div className="finance-filters">
       {data.canManage && <button className="secondary-button" onClick={() => setMode("coach")}>تعيين الكابتن</button>}

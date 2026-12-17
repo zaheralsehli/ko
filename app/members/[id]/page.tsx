@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/purity */
 
+import { CoachTransfer } from "@/app/_components/coach-transfer";
 import { MembershipTerm } from "@/app/_components/membership-term";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -59,6 +60,7 @@ export default function MemberProfile() {
         return;
       }
       request.current = null;
+      setSelectedCourse("");
       setSelectedInvoice("");
       setSelectedPayment("");
       setNotice(successMessage);
@@ -125,6 +127,10 @@ export default function MemberProfile() {
       ]} />
     </section>}
     {tab === 2 && <section className="split-grid">
+      {data.canManageBilling && m.assigned_coach_id && <CoachTransfer key={id + m.assigned_coach_id}
+        member={id} from={m.assigned_coach_id} name={m.assigned_coach?.full_name} frozen={frozen} saving={saving}
+        activeCount={data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).length}
+        onMove={body=>void save(`/api/members/${id}/transfer`,body,"تم النقل مع حفظ مستحقات الكابتن الأصلي.")} />}
       <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
       {data.canManageBilling && (frozen || (current?.status === "نشط" && current.end_date >= clubDate())) &&
         <article className="panel"><h2>{frozen ? "الاشتراك مجمّد" : "تجميد الاشتراك"}</h2>
@@ -179,6 +185,7 @@ export default function MemberProfile() {
       <article className="panel"><h2>الفواتير</h2>
         {data.invoices.length ? <div className="data-list">{data.invoices.map(row => <div key={row.id}>
           <b>{row.invoice_number}</b>
+          {row.billing_owner && <span>صاحب الفاتورة · {row.billing_owner.full_name}</span>}
           {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
           <span>{row.title} · {money(row.total)} · {row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">

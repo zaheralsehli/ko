@@ -18,10 +18,10 @@ export async function GET(request: Request) {
     if (status === "مجمّد") filters.push("resume_on=gt."+clubDate());
     else if (status) filters.push(`membership_status=eq.${encodeURIComponent(status)}`);
     if (auth.session?.role === "coach") filters.push(staffFilter(auth.session, "assigned_coach_id").slice(1));
-    const [membersResponse, subscriptionsResponse] = await Promise.all([supabaseRest(`members?${filters.join("&")}`), supabaseRest(`subscriptions?select=member_id,course_id,end_date,status,amount,${auth.session!.staffScope ? "courses!inner" : "courses"}(id,name,monthly_price)${staffFilter(auth.session!, "courses.coach_id")}`)]);
+    const [membersResponse, subscriptionsResponse] = await Promise.all([supabaseRest(`members?${filters.join("&")}`), supabaseRest(`subscriptions?select=member_id,course_id,end_date,status,amount,${auth.session!.staffScope ? "courses!inner" : "courses"}(id,name,monthly_price,coach_id)${staffFilter(auth.session!, "courses.coach_id")}`)]);
     if (!membersResponse.ok || !subscriptionsResponse.ok) throw new Error();
     const members = await membersResponse.json() as Array<Record<string, unknown>>;
-    const subscriptions = await subscriptionsResponse.json() as Array<{ member_id: string; end_date: string; status: string; amount: number; courses: { id: string; name: string; monthly_price: number } | null }>;
+    const subscriptions = await subscriptionsResponse.json() as Array<{ member_id: string; end_date: string; status: string; amount: number; courses: { id: string; name: string; monthly_price: number; coach_id:string } | null }>;
     const latest = new Map<string, typeof subscriptions[number]>(); subscriptions.filter(s => s.status === "نشط" || s.status === "بانتظار الدفع").sort((a,b) => b.end_date.localeCompare(a.end_date)).forEach(s => { if (!latest.has(s.member_id)) latest.set(s.member_id, s); });
     const supervisor = auth.session!.supervisor;
     let coaches = [];
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
       if (!roster.ok) throw new Error();
       coaches = await roster.json();
     }
-    return Response.json({ supervisor, coaches, canManage: supervisor || auth.session?.role === "admin", members: members.filter(m => !((status === 'نشط' || params.get('renewals') === 'soon') && String(m.resume_on || '') > clubDate())).map(member => ({ ...member, membership_status:String(member.resume_on || '') > clubDate() ? 'مجمّد' : member.membership_status, subscription: latest.get(String(member.id)) ?? null })) });
+    return Response.json({ supervisor, coaches, canManage: supervisor || auth.session?.role === "admin", members: members.filter(m => !((status === 'نشط' || params.get('renewals') === 'soon') && String(m.resume_on || '') > clubDate())).map(member => ({ ...member, membership_status:String(member.resume_on || '') > clubDate() ? 'مجمّد' : member.membership_status, subscription: latest.get(String(member.id))?.courses?.coach_id === member.assigned_coach_id ? latest.get(String(member.id)) : null })) });
   } catch { return Response.json({ error: "تعذر تحميل المتدربين." }, { status: 503 }); }
 }
 

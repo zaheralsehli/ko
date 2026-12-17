@@ -43,7 +43,16 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         `attendance?select=id,status,attended_at,member_id${session.staffScope ? ",members!inner(id)" : ""}${staffFilter(session,"members.assigned_coach_id")}&course_id=eq.${id}${memberFilter}&order=attended_at.desc&limit=300`
       ).then(parse),
     ]);
-    const revenue = customer ? 0 : subscriptionRows.filter(s => s.status === "نشط").reduce((sum,s) => sum + Number(s.amount),0);
+    // Training rosters move; collections stay with the billed course.
+    let cents = 0;
+    if (!customer) {
+      for (let offset=0; ; offset+=500) {
+        const page = await supabaseRest(`payments?select=amount,refunded_amount&course_id=eq.${id}${staffFilter(session)}&order=id.asc&limit=500&offset=${offset}`).then(parse);
+        for (const payment of page) cents += Math.round(Number(payment.amount)*100) - Math.round(Number(payment.refunded_amount || 0)*100);
+        if (page.length < 500) break;
+      }
+    }
+    const revenue = cents / 100;
     const coaches = session.role === "admin" ? await supabaseRest(`staff?select=id,full_name&employment_status=eq.${encodeURIComponent("نشط")}&order=full_name.asc`).then(parse) : [];
     return Response.json({ course, sessions: sessionRows, subscriptions: subscriptionRows, attendance: attendanceRows, revenue,
       canManage: session.role === "admin", canTrack: session.role === "admin" || (session.role === "coach" && !session.supervisor), coaches,

@@ -39,9 +39,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!coach) return Response.json({ error: "الكابتن غير موجود." }, { status: 404 });
     const courseIds = courses.map(course => course.id);
     const subs = courseIds.length ? await rows<Sub>(`subscriptions?select=member_id,course_id,start_date,end_date,status,amount&course_id=in.(${courseIds.join(",")})&order=end_date.desc`) : [];
-    const memberIds = [...new Set(subs.map(sub => sub.member_id))];
     const members = await rows<{ id: string; full_name: string; member_code: string | null; phone: string | null; avatar_url: string | null; membership_status: string; assigned_coach_id: string | null }>(
-      `members?select=id,full_name,member_code,phone,avatar_url,membership_status,assigned_coach_id&or=(assigned_coach_id.eq.${id}${memberIds.length ? `,id.in.(${memberIds.join(",")})` : ""})&order=full_name.asc&limit=500`);
+      `members?select=id,full_name,member_code,phone,avatar_url,membership_status,assigned_coach_id&assigned_coach_id=eq.${id}&order=full_name.asc&limit=500`);
     const courseName = new Map(courses.map(course => [course.id, course.name]));
     const trainees = members.map(member => {
       const mine = subs.filter(sub => sub.member_id === member.id);

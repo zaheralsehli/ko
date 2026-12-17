@@ -24,6 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const response = await supabaseRest("rpc/ko_renew", { method: "POST", body: JSON.stringify({ p_member_id: id, p_course_id: courseId, p_end_date: endDate, p_amount: value, p_paid: paid, p_method: method, p_idempotency_key: key, p_discount: discount, p_reason: reason, p_actor: auth.session!.id, p_months: months }) });
     if (!response.ok) {
       const error = await response.json().catch(() => null) as { message?: string } | null;
+      if (error?.message === "Coach changed") return Response.json({error:"تغيّر الكابتن. حدّث الملف واختر دورة الكابتن الحالي."},{status:409});
       if (error?.message === "Denied") return Response.json({error:"تأكد من اختيار دورة الكابتن المسؤول."},{status:403});
       if (error?.message === "Discount reason required" || error?.message === "Invalid discount") return Response.json({error:"تحقق من الخصم واذكر سبب تخفيض السعر."},{status:400});
       if (error?.message === "Membership frozen") return Response.json({error:"الاشتراك مجمّد."},{status:409});

@@ -20,7 +20,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const [subscriptions, payments, invoices, attendance, progress, measurements, notes] = await Promise.all([
       supabaseRest(`subscriptions?select=*,${courseJoin}(id,name,course_code,monthly_price,schedule)&member_id=eq.${id}${courseFilter}&order=end_date.desc,created_at.desc,id.asc`),
       role === "coach" && !supervisor ? Response.json([]) : supabaseRest(`payments?select=*${billingJoin}&member_id=eq.${id}${courseFilter}&order=paid_at.desc`),
-      role === "coach" && !supervisor ? Response.json([]) : supabaseRest(`invoices?select=*${billingJoin}&member_id=eq.${id}${courseFilter}&order=issued_at.desc`),
+      role === "coach" && !supervisor ? Response.json([]) : supabaseRest(`invoices?select=*,billing_owner:staff!invoices_billing_coach_id_fkey(full_name)${billingJoin}&member_id=eq.${id}${courseFilter}&order=issued_at.desc`),
       supabaseRest(`attendance?select=*,${courseJoin}(name)&member_id=eq.${id}${courseFilter}&order=attended_at.desc&limit=50`),
       supabaseRest(`progress_logs?select=*&member_id=eq.${id}&order=logged_at.desc`),
       supabaseRest(`measurements?select=*&member_id=eq.${id}&order=measured_at.desc`),
@@ -29,11 +29,18 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const parse = async (response: Response) => response.ok ? response.json() : [];
     const [subscriptionRows,paymentRows,invoiceRows,attendanceRows,progressRows,measurementRows,noteRows] = await Promise.all([subscriptions,payments,invoices,attendance,progress,measurements,notes].map(parse));
     const canManageBilling = supervisor || auth.session?.role === "admin";
-    const assigned = supervisor ? `&coach_id=eq.${member.assigned_coach_id}` : "";
+    const transfers = canManageBilling && member.assigned_coach_id
+      ? await supabaseRest(`ko_coach_transfers?select=to_course&member_id=eq.${id}&order=transferred_at.desc&limit=1`).then(async r=>{
+        if(!r.ok)throw new Error();
+        return r.json() as Promise<{to_course:string}[]>;
+      }) : [];
+    const assigned = supervisor || transfers.length ? `&coach_id=eq.${member.assigned_coach_id}` : "";
     const courses = canManageBilling ? await supabaseRest(`courses?select=id,name,coach_id,schedule,monthly_price${assigned}&status=eq.%D9%86%D8%B4%D8%B7&order=name.asc`).then(async response => {
       if (!response.ok) throw new Error();
       return response.json();
     }) : [];
+    if (transfers.length) courses.sort((a:{id:string},b:{id:string})=>
+      Number(b.id===transfers[0].to_course)-Number(a.id===transfers[0].to_course));
     const invoiceBalances = new Map<string, number>();
     for (const payment of paymentRows) {
       if (payment.invoice_id) invoiceBalances.set(payment.invoice_id, (invoiceBalances.get(payment.invoice_id) ?? 0) + toMinorUnits(payment.amount));
