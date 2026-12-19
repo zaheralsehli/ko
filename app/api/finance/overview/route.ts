@@ -1,3 +1,5 @@
+import { financeFile } from "@/lib/finance-excel.mjs";
+import { rows } from "@/lib/finance-pages";
 import { memberCounts, incomeReport, periodForMonth, type MemberState, type TeamRow } from "@/lib/management-report";
 import { clubDate, clubMidnight, isCalendarDate, nextCalendarDate } from "@/lib/club-date";
 import { POSTED_VOUCHER_STATUSES, voucherScope } from "@/lib/finance-access";
@@ -17,18 +19,6 @@ type Closing = { id: string; status: string; closing_date: string };
 
 const postedStatuses = new Set(POSTED_VOUCHER_STATUSES.split(","));
 const sum = <T,>(rows: T[], getValue: (row: T) => number) => rows.reduce((total, row) => total + Number(getValue(row)), 0);
-
-async function rows<T>(query: string) {
-  const pageSize = 500;
-  const all: T[] = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const response = await supabaseRest(`${query}&limit=${pageSize}&offset=${offset}`);
-    if (!response.ok) throw new Error("Finance data is unavailable.");
-    const page = await response.json() as T[];
-    all.push(...page);
-    if (page.length < pageSize) return all;
-  }
-}
 
 export async function GET(request: Request) {
   const auth = await requireRole(request, ["admin", "coach", "investor"]);
@@ -105,7 +95,7 @@ export async function GET(request: Request) {
       partners:preview.partners, distributable:preview.distributable_net_profit,
       commissionEarned
     } : undefined;
-    return Response.json({
+    const result = {
       report, coachTotals,
       comparison: fullView ? ["men","women","office"].map(unit=>{
         const belongs=(v:Voucher)=>(v.department||"office")===unit;
@@ -133,7 +123,8 @@ export async function GET(request: Request) {
       },
       ...(dashboard ? {} : {accounts, closings, recent: vouchers.slice(0, 12), topCourses}),
       pendingApprovals: vouchers.filter(v => v.status === "pending_approval").length,
-    });
+    };
+    return searchParams.get("format")==="xlsx" ? financeFile(session,result,vouchers) : Response.json(result);
   } catch {
     return Response.json({ error: "تعذر تحميل البيانات المالية. تحقق من إعداد قاعدة البيانات." }, { status: 503 });
   }

@@ -1,4 +1,5 @@
 "use client";
+import { ExcelButton } from "./excel-button";
 import { useEffect, useState } from "react";
 import { MonthClosing } from "./month-closing";
 import Link from "next/link";
@@ -39,6 +40,7 @@ export function ManagementReport() {
         onChange={e=>{const v=e.target.value;if(v>= "2000-01" && v<=today.slice(0,7) && /^\d{4}-(0[1-9]|1[012])$/.test(v) && v!==month){choose(v);reset();}}}/></label>
       <span>حتى <bdi>{to}</bdi> بتوقيت دمشق</span>
       <button className="secondary-button" onClick={reset}>تحديث</button>
+      <ExcelButton url={`/api/finance/overview?dashboard=1&from=${from}&to=${to}`} disabled={!result} />
     </div>
     {error ? <p role="alert">تعذّر تحميل التقرير. اضغط تحديث لإعادة المحاولة.</p>
       : result ? <><MonthClosing key={month} month={month} onSaved={reset}/><Summary data={result}/></> : <p role="status">جارٍ تحميل أرقام النادي…</p>}

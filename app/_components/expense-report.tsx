@@ -1,4 +1,5 @@
 "use client";
+import { ExcelButton } from "./excel-button";
 
 import { useCallback, useEffect, useState } from "react";
 import { money } from "@/app/_components/admin-shell";
@@ -49,7 +50,7 @@ export function ExpenseReport({ from, to, admin, revision }: { from: string; to:
   if (!report) return <article className="panel full"><h2>المصروفات حسب التصنيف</h2><p>{error || "جارٍ تحميل التقرير…"}</p></article>;
   const max = Math.max(1, ...report.rows.map(row => row.total));
   return <article className="panel full expense-report">
-    <div className="panel-heading"><h2>المصروفات حسب التصنيف</h2><b>{money(report.total)}</b></div>
+    <div className="panel-heading"><h2>المصروفات حسب التصنيف</h2><b>{money(report.total)}</b><ExcelButton label="تصدير المصروفات إلى Excel" url={`/api/finance/categories/report?from=${from}&to=${to}`} disabled={!from||!to||from>to} /></div>
     {notice && <p className="notice" role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
     {!report.rows.length ? <p>لا توجد مصروفات تشغيلية في هذه الفترة.</p> : <div className="expense-bars">

@@ -1,4 +1,5 @@
 "use client";
+import { ExcelButton } from "./excel-button";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -36,22 +37,6 @@ const financeMetrics = [
   ["البنك والمحفظة", "bank"], ["فواتير معلقة", "outstandingInvoices"],
 ];
 const coachMetrics = [["العمولة المستحقة", "coachCommissionsDue"], ["العمولة المدفوعة", "coachCommissionsPaid"]];
-
-function exportCsv(rows: Voucher[]) {
-  const csv = (value: unknown) => {
-    const text = String(value);
-    return `"${(/^[=+\-@\t\r]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`;
-  };
-  const content = ["المتدرب,رقم القسيمة,التاريخ,البيان,التصنيف,الحالة,المبلغ بالليرة الجديدة", ...rows.map(row =>
-    [row.members?.full_name||"",row.voucher_number, row.occurred_at, row.title, labels[row.category] || row.category, labels[row.status] || row.status, row.amount].map(csv).join(",")
-  )].join("\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff", content], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "ko-finance.csv";
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 function VoucherTable({ rows }: { rows: Voucher[] }) {
   if (!rows.length) return <EmptyState title="لا توجد قيود" detail="ستظهر القيود والدفعات هنا." />;
@@ -124,7 +109,9 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
             const range=clubWeek(clubDate(),-i);
             setFrom(range.start);setTo(range.end);
           }}>{label}</button>)}</>}
-      {(table || section === "reports") && <button className="secondary-button" onClick={() => exportCsv(rows)} disabled={!rows.length}>تنزيل القيود كجدول (إكسل)</button>}
+      {(table || section === "reports" || section === "" || section === "coaches") &&
+        <ExcelButton url={endpoint} label={table?"تصدير كل نتائج البحث إلى Excel":"تصدير تقرير الفترة إلى Excel"}
+          disabled={!data || (!table && (!from || !to || from>to))} />}
       <button className="secondary-button" onClick={() => window.print()}>طباعة أو حفظ كملف</button>
     </div>
     {error ? <ErrorState message={error} /> : !data ? <LoadingState /> : table ? <>

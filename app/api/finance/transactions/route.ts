@@ -1,3 +1,5 @@
+import { transactionsFile } from "@/lib/finance-excel.mjs";
+import { rows as readPages } from "@/lib/finance-pages";
 import { isUuid, text } from "@/lib/api-utils";
 import { voucherScope } from "@/lib/finance-access";
 import { createCategory, rememberAlias, resolveCategory } from "@/lib/expense-categories";
@@ -27,7 +29,7 @@ export async function GET(request: Request) {
   }
   try {
     const scope = await voucherScope(session);
-    let query = `financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,title,category,course_id,members(full_name)&order=occurred_at.desc,id.asc&limit=200${scope ?? ""}`;
+    let query = `financial_vouchers?select=id,voucher_number,voucher_type,direction,status,amount,currency,occurred_at,title,category,course_id,members(full_name)&order=occurred_at.desc,id.asc${scope ?? ""}`;
     if (status) query += `&status=eq.${status}`;
     if (type) query += `&voucher_type=eq.${type}`;
     if (search) {
@@ -40,8 +42,12 @@ export async function GET(request: Request) {
       if (!response.ok) throw new Error();
       return response.json();
     };
+    if (searchParams.get("format")==="xlsx") {
+      const vouchers = scope === null ? [] : await readPages(query);
+      return transactionsFile(session,vouchers,search);
+    }
     const [transactions, accounts, partners] = await Promise.all([
-      scope === null ? [] : json(query),
+      scope === null ? [] : json(query+"&limit=200"),
       session.supervisor ? json(`department_balances?select=id,name,code,kind,balance&department=eq.${session.department}&order=code.asc`) : session.role === "admin" ? json("finance_accounts?select=id,name,code,kind&active=eq.true&kind=in.(cashbox,bank)&order=code.asc") : [],
       session.role === "admin" ? json("finance_partners?select=id,name&active=eq.true&order=name.asc") : [],
     ]);
