@@ -108,6 +108,69 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
   </section>;
 }
 
+type SectionCoach={id:string;full_name:string;partner:boolean;due:number};
+
+export function SectionPayout({cash,department,from,to,totals,onSaved}:{
+  cash?:FinanceAccount; department?:string; from:string; to:string;
+  totals:{id:string;due:number}[]; onSaved:()=>void;
+}){
+  const [roster,setRoster]=useState<SectionCoach[]>([]);
+  const [selected,setSelected]=useState("");
+  const [advance,setAdvance]=useState(false);
+  const [notice,setNotice]=useState("");
+  const [revision,setRevision]=useState(0);
+  const {submit,busy,error}=useFinanceSubmission();
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/api/finance/coaches/payout",{signal:controller.signal,cache:"no-store"}).then(async response=>{
+      if(!response.ok)throw new Error();
+      const result=await response.json();
+      if(!controller.signal.aborted)setRoster(result.coaches);
+    }).catch(()=>{if(!controller.signal.aborted)setNotice("تعذّر تحميل مستحقات القسم. حدّث الصفحة.");});
+    return ()=>controller.abort();
+  },[revision]);
+  const coach=roster.find(c=>c.id===selected);
+  const week=clubWeek(from||clubDate());
+  const weekly=!coach?.partner&&from===week.start&&to===week.end;
+  const due=weekly?Math.min(coach?.due??0,totals.find(t=>t.id===selected)?.due??0):coach?.due??0;
+  const limit=Math.min(Number(cash?.balance??0),advance?Infinity:Math.max(0,due));
+  const box=department==="women"?"صندوق النساء":"صندوق الشباب";
+  return <article className="panel full">
+    <h2>صرف دفعة من {box}</h2>
+    <p>النقد المتاح {money(cash?.balance??0)} · يُسجَّل السند باسمك.</p>
+    <form className="data-form" onSubmit={async e=>{
+      e.preventDefault();
+      if(!coach||!cash||busy)return;
+      const form=new FormData(e.currentTarget);
+      const amount=Number(form.get("amount"));
+      const kind=coach.partner?(advance?"advance":"share"):"commission";
+      if(!confirm(`تأكيد صرف ${money(amount)} إلى ${coach.full_name} من ${box}؟`+(advance?" ستُخصم السلفة من حصته حتى لو تجاوزت الرصيد المعتمد.":"")))return;
+      const result=await submit("/api/finance/coaches/payout",{coachId:coach.id,sourceAccountId:cash.id,amount,
+        kind,weekStart:weekly?from:undefined,note:form.get("note"),method:"نقدي"});
+      if(result){
+        setNotice(`تم صرف ${money(amount)} إلى ${coach.full_name} من ${box} وتسجيل السند.`);
+        setSelected("");setAdvance(false);setRoster([]);setRevision(v=>v+1);onSaved();
+      }
+    }}>
+      <label>كابتن القسم<select name="coach" required value={selected} onChange={e=>{setSelected(e.target.value);setAdvance(false);setNotice("");}}>
+        <option value="">اختر الكابتن</option>
+        {roster.map(c=><option key={c.id} value={c.id}>{c.full_name}</option>)}
+      </select></label>
+      {coach&&<>
+        {coach.partner?<><p>{due<0?"رصيد عليه":"رصيد الحصة المعتمد"} {money(Math.abs(due))} · لا توجد عمولة تدريب مستقلة.</p>
+          <label>نوع الصرف<select value={advance?"advance":"share"} onChange={e=>setAdvance(e.target.value==="advance")}>
+            <option value="share">صرف من الحصة المعتمدة</option><option value="advance">سلفة على حصة الأرباح</option>
+          </select></label></>:<p>{weekly?"متبقي الأسبوع المختار":"المتبقي من كل الفترات، الأقدم أولاً"} {money(Math.max(0,due))}</p>}
+        <label>المبلغ<input key={selected+advance} name="amount" required type="number" step="0.01" min="0.01" max={limit}/></label>
+        <label>ملاحظة<input key={selected} name="note" maxLength={500}/></label>
+        {limit<=0&&<p>{Number(cash?.balance??0)<=0?"لا يوجد نقد متاح في صندوق القسم.":"لا توجد مستحقات متاحة لهذا الاختيار."}</p>}
+        <button className="primary-button" disabled={busy||!cash||limit<=0}>{busy?"جارٍ التسجيل…":advance?"تسجيل السلفة":"تسجيل الصرف"}</button>
+      </>}
+      {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+    </form>
+  </article>;
+}
+
 export function CoachPayoutForm({ accounts, onSaved,from,to,totals }: { from:string;to:string;totals:{id:string;due:number}[];accounts: FinanceAccount[]; onSaved: () => void }) {
   const week=clubWeek(from||clubDate());
   const weekly=from===week.start&&to===week.end;

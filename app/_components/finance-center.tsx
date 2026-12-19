@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
 import { DailyDesk } from "./daily-desk";
 import { ExpenseReport } from "./expense-report";
-import { CoachPayoutForm, FinanceEntryForm, PartnerFinance, type FinanceAccount, type FinancePartner } from "@/app/_components/finance-entry-forms";
+import { SectionPayout, CoachPayoutForm, FinanceEntryForm, PartnerFinance, type FinanceAccount, type FinancePartner } from "@/app/_components/finance-entry-forms";
 import { clubDate,clubWeek } from "@/lib/club-date";
 
 type Voucher = {
@@ -162,6 +162,8 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
         {!data.coachTotals?.length&&<p>لا توجد عمولات في الفترة المختارة.</p>}
         {data.coachTotals?.map(c=><div className="finance-account" key={c.id}><span>{c.name}<small>المكتسب {money(c.earned)} · المدفوع {money(c.paid)}</small></span><b>المتبقي {money(c.due)}</b></div>)}
       </article>}
+      {section==="coaches"&&supervisor&&<SectionPayout key={from+to} from={from} to={to} totals={data.coachTotals??[]}
+        cash={accounts.find(a=>a.code==="CASH-MAIN")} department={data.department} onSaved={refresh}/>}
       {section === "coaches" && admin && <CoachPayoutForm key={from+to} from={from} to={to} totals={data.coachTotals||[]} accounts={accounts.filter(a => ["cashbox", "bank"].includes(a.kind))} onSaved={refresh} />}
       {section === "cashboxes" && (fullView || supervisor) && <DailyDesk admin={admin} accounts={accounts} payroll={false} refresh={refresh} revision={revision} />}
       {section === "partners" && (admin || data.viewerRole === "investor") && <PartnerFinance from={from} to={to}

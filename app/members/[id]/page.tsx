@@ -121,12 +121,28 @@ export default function MemberProfile() {
     {tab === 1 && <PersonArchive type="member" id={id} />}
     {(tab === 0 || (created && !current && tab === 2)) && <TraineeAccountCard memberId={id} name={m.full_name} />}
     {tab === 0 && <section className="split-grid">
-      <RecordList title="بيانات المتدرب" rows={[
+      <div><RecordList title="بيانات المتدرب" rows={[
+        { a: "الجوال", b:m.phone||"—" },
         { a: "واتساب", b: m.whatsapp || m.phone || "—" },
         { a: "الكابتن", b: m.assigned_coach?.full_name || "غير محدد" },
         { a: "الأهداف", b: m.goals || "لم تسجل" },
         { a: "تاريخ الانضمام", b: m.join_date || "—" },
       ]} />
+      {data.canManageBilling&&<details className="panel" key={JSON.stringify([m.phone,m.whatsapp,m.goals,m.join_date])}>
+        <summary style={{cursor:"pointer",fontWeight:700}}>تعديل بيانات المتدرب</summary>
+        <form className="data-form" onSubmit={event=>{
+          event.preventDefault();
+          const fields=Object.fromEntries(new FormData(event.currentTarget));
+          void save(`/api/members/${id}/contact`,{...fields,old:{phone:m.phone,whatsapp:m.whatsapp,goals:m.goals,join_date:m.join_date}},"تم تحديث بيانات المتدرب.");
+        }}>
+          <label>رقم الجوال<input type="tel" dir="ltr" name="phone" defaultValue={m.phone??""} maxLength={30}/></label>
+          <label>واتساب إذا كان مختلفاً<input type="tel" dir="ltr" name="whatsapp" defaultValue={m.whatsapp===m.phone?"":m.whatsapp??""} maxLength={30} placeholder="يُستخدم رقم الجوال تلقائياً"/></label>
+          <label>الأهداف<textarea name="goals" defaultValue={m.goals??""} maxLength={500}/></label>
+          <label>تاريخ الانضمام<input name="join_date" type="date" defaultValue={m.join_date} required max={clubDate()}/></label>
+          <small>لتغيير الكابتن استخدم النقل من الاشتراكات. تغيير رقم واتساب يستلزم موافقة جديدة للرسائل التلقائية.</small>
+          <button className="primary-button" disabled={saving}>حفظ البيانات</button>
+        </form>
+      </details>}</div>
       <RecordList title="ملخص الحضور" rows={[
         { a: "حضور موثق", b: String(data.attendance.filter(a => a.status === "حاضر").length) },
         { a: "كل السجلات", b: String(data.attendance.length) },
