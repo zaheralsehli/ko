@@ -17,7 +17,7 @@ export async function GET(request:Request,context:Context){
   if(!isUuid(id))return outsideDepartment();
   try{
     const [member]=await rows<{assigned_coach_id:string;staff:{department:string}}>(
-      `members?select=assigned_coach_id,staff!members_assigned_coach_id_fkey(department)&id=eq.${id}${staffFilter(session,"assigned_coach_id")}`);
+      `members?archived_at=is.null&select=assigned_coach_id,staff!members_assigned_coach_id_fkey(department)&id=eq.${id}${staffFilter(session,"assigned_coach_id")}`);
     const unit=member?.staff?.department;
     if(!unit || !["men","women"].includes(unit))return outsideDepartment();
     const [coaches,history]=await Promise.all([

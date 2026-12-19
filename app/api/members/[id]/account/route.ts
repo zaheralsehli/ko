@@ -6,7 +6,7 @@ import { issueTraineeAccount, qrCode, qrSvg } from "@/lib/trainee-access";
 type Context = { params: Promise<{ id: string }> };
 
 async function memberRow(id: string) {
-  const response = await supabaseRest(`members?select=id,full_name,member_code,login_username,qr_version&id=eq.${id}&limit=1`);
+  const response = await supabaseRest(`members?archived_at=is.null&select=id,full_name,member_code,login_username,qr_version&id=eq.${id}&limit=1`);
   if (!response.ok) throw new Error("member read failed");
   const [row] = await response.json() as Array<{ id: string; full_name: string; member_code: string | null; login_username: string | null; qr_version: number }>;
   return row;

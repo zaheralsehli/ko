@@ -29,6 +29,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const parse = async (response: Response) => response.ok ? response.json() : [];
     const [subscriptionRows,paymentRows,invoiceRows,attendanceRows,progressRows,measurementRows,noteRows] = await Promise.all([subscriptions,payments,invoices,attendance,progress,measurements,notes].map(parse));
     const canManageBilling = supervisor || auth.session?.role === "admin";
+    if(member.archived_at&&!canManageBilling)return Response.json({error:"ملف مؤرشف"},{status:403});
     const transfers = canManageBilling && member.assigned_coach_id
       ? await supabaseRest(`ko_coach_transfers?select=to_course&member_id=eq.${id}&order=transferred_at.desc&limit=1`).then(async r=>{
         if(!r.ok)throw new Error();
@@ -52,7 +53,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         amountDue: invoice.status === "issued" ? Math.max(0, toMinorUnits(invoice.total) - (invoiceBalances.get(invoice.id) ?? 0)) / 100 : 0,
       })),
       attendance: attendanceRows, progress: progressRows, measurements: measurementRows, notes: noteRows,
-      canManageBilling, canTrack: role === "admin" || (role === "coach" && !auth.session!.supervisor), courses,
+      isAdmin:role==="admin", canManageBilling, canTrack: role === "admin" || (role === "coach" && !auth.session!.supervisor), courses,
     });
   } catch { return Response.json({ error: "تعذر تحميل ملف المتدرب." }, { status: 503 }); }
 }

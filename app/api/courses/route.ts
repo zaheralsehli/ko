@@ -10,14 +10,14 @@ export async function GET(request: Request) {
     if (role === "coach" && !auth.session!.staffId) return Response.json({ courses: [], canManage: false, coaches: [] });
     const filter = role === "coach" ? staffFilter(auth.session!) : role === "customer" ? `&status=eq.${encodeURIComponent("نشط")}` : "";
     const fields = role === "customer" ? "id,name,category,level,monthly_price,capacity,status" : "*";
-    const [coursesResponse, subscriptionsResponse, sessionsResponse] = await Promise.all([supabaseRest(`courses?select=${fields},staff(id,full_name,specialties)&order=created_at.desc${filter}`),role === "customer" ? Response.json([]) : supabaseRest("subscriptions?select=course_id,member_id,status,end_date"),supabaseRest("course_sessions?select=course_id,day_of_week,start_time,end_time,room")]);
+    const [coursesResponse, subscriptionsResponse, sessionsResponse] = await Promise.all([supabaseRest(`courses?select=${fields},staff(id,full_name,specialties)&order=created_at.desc${filter}`),role === "customer" ? Response.json([]) : supabaseRest("subscriptions?select=course_id,member_id,status,start_date,end_date,members!inner(id)&members.archived_at=is.null"),supabaseRest("course_sessions?select=course_id,day_of_week,start_time,end_time,room")]);
     if (!coursesResponse.ok || !subscriptionsResponse.ok || !sessionsResponse.ok) throw new Error();
-    const [courses,subscriptions,sessions] = await Promise.all([coursesResponse.json(),subscriptionsResponse.json(),sessionsResponse.json()]) as [Array<Record<string,unknown>>,Array<{course_id:string;member_id:string;status:string;end_date:string}>,Array<{course_id:string;day_of_week:number;start_time:string;end_time:string;room:string|null}>];
+    const [courses,subscriptions,sessions] = await Promise.all([coursesResponse.json(),subscriptionsResponse.json(),sessionsResponse.json()]) as [Array<Record<string,unknown>>,Array<{course_id:string;member_id:string;status:string;start_date:string;end_date:string}>,Array<{course_id:string;day_of_week:number;start_time:string;end_time:string;room:string|null}>];
     const today = clubDate();
     const coaches = role === "admin" ? await availableCoaches() : [];
     return Response.json({
       courses: courses.map(course => ({ ...course,
-        enrolledCount: new Set(subscriptions.filter(s => s.course_id === course.id && s.status === "نشط" && s.end_date >= today).map(s => s.member_id)).size,
+        enrolledCount: new Set(subscriptions.filter(s => s.course_id === course.id && s.status === "نشط" && s.start_date <= today && s.end_date >= today).map(s => s.member_id)).size,
         sessions: sessions.filter(s => s.course_id === course.id),
       })),
       canManage: role === "admin", coaches,

@@ -6,8 +6,8 @@ export async function GET(request: Request) {
   try {
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0); const start = month.toISOString();
     const [members, expiring, income, expenses, movements, products, staff, payouts] = await Promise.all([
-      supabaseRest("members?select=id&membership_status=eq.%D9%86%D8%B4%D8%B7"),
-      supabaseRest(`members?select=id&renewal_date=gte.${new Date().toISOString().slice(0,10)}&renewal_date=lte.${new Date(Date.now()+7*86400000).toISOString().slice(0,10)}`),
+      supabaseRest("members?archived_at=is.null&select=id&membership_status=eq.%D9%86%D8%B4%D8%B7"),
+      supabaseRest(`members?archived_at=is.null&select=id&renewal_date=gte.${new Date().toISOString().slice(0,10)}&renewal_date=lte.${new Date(Date.now()+7*86400000).toISOString().slice(0,10)}`),
       supabaseRest(`finance_movements?select=amount&direction=eq.in&occurred_at=gte.${start}`),
       supabaseRest(`finance_movements?select=amount&direction=eq.out&occurred_at=gte.${start}`),
       supabaseRest("finance_movements?select=id,title,account_name,category,amount,direction,payment_method,occurred_at&order=occurred_at.desc&limit=8"),

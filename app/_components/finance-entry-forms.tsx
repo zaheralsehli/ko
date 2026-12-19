@@ -128,7 +128,7 @@ export function CoachPayoutForm({ accounts, onSaved,from,to,totals }: { from:str
 
   return <article className="panel full">
     <h2>{weekly?"صرف دفعة أسبوعية":"صرف مستحقات كابتن"}</h2>
-    <p>{weekly?`من ${from} حتى ${to} · الصرف من عمولات هذا الأسبوع فقط`:"الصرف العام يسدد الأقدم أولاً. اختر هذا الأسبوع أو الأسبوع السابق من أعلى الصفحة لصرف أسبوع محدد."}</p>
+    <p>{weekly?`من ${from} حتى ${to} · الصرف من عمولات هذا الأسبوع فقط`:"للعمولات، أدخل كامل المستحق أو أي دفعة جزئية خلال الشهر. سلفة فهد من قسم الشركاء. الصرف العام يسدد الأقدم أولاً. اختر هذا الأسبوع أو الأسبوع السابق من أعلى الصفحة لصرف أسبوع محدد."}</p>
     <form className="data-form" onSubmit={async event => {
       event.preventDefault();
       const formElement = event.currentTarget;
@@ -227,7 +227,7 @@ export function PartnerFinance({ from, to, accounts, onSaved }: {
   const investorPartners = data.partners.filter(row => row.partner_type === "investor");
   return <article className="panel full">
     <h2>أرصدة الشركاء</h2>
-    <div className="data-list">{data.partners.map(row => <div key={row.id}><b>{row.name}</b><span>مستحق للتوزيع {money(row.distribution_due)}</span></div>)}</div>
+    <div className="data-list">{data.partners.map(row => <div key={row.id}><b>{row.name}</b><span>{row.distribution_due<0?"سلفة أو رصيد عليه":"مستحق معتمد"} {money(Math.abs(row.distribution_due))}</span></div>)}</div>
     {!data.partners.length && <p>لا يوجد حساب شريك مرتبط بهذا الدخول.</p>}
     {data.preview && <section>
       <h3>معاينة توزيع الفترة</h3>
@@ -241,6 +241,18 @@ export function PartnerFinance({ from, to, accounts, onSaved }: {
         }}>اعتماد الفترة المكتملة</button>
     </section>}
     {data.canManage && <>
+      <details><summary>سلفة شريك خلال الشهر</summary>
+        <form className="data-form" onSubmit={event=>{
+          event.preventDefault();
+          const form=new FormData(event.currentTarget);
+          if(confirm("ستُخصم السلفة من الصندوق ومن رصيد الشريك حتى لو تجاوزت مستحقاته. تأكيد الصرف؟"))
+            void apply({operation:"advance",partnerId:form.get("partner"),accountId:form.get("account"),amount:Number(form.get("amount"))},"تم تسجيل السلفة وخصمها من الرصيد.");
+        }}>
+          <label>الشريك<select name="partner" required><option value="">اختر الشريك</option>{data.partners.map(row=><option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
+          <AccountSelect name="account" label="حساب الصرف" accounts={accounts}/>
+          <label>المبلغ<input name="amount" type="number" step="0.01" min="0.01" required/></label>
+          <button className="primary-button" disabled={busy||!accounts.length}>تسجيل سلفة</button>
+        </form></details>
       <details><summary>صرف حصة شريك</summary>
         <form className="data-form" onSubmit={event => {
           event.preventDefault();
@@ -273,7 +285,7 @@ export function PartnerFinance({ from, to, accounts, onSaved }: {
     {message && <p role="status">{message} {lastVoucher && <Link href={`/dashboard/finance/vouchers/${lastVoucher.id}`}>{lastVoucher.voucher_number}</Link>}</p>}
     <h3>آخر حركات الشركاء</h3>
     <div className="data-list">{data.ledger.map(row => <div key={row.id}>
-      <b>{data.partners.find(partner => partner.id === row.partner_id)?.name || "شريك"} · {clubDate(new Date(row.occurred_at))}</b>
+      <b>{data.partners.find(partner => partner.id === row.partner_id)?.name || "شريك"} · {clubDate(new Date(row.occurred_at))} {row.reason==="سلفة على حصة الشريك"?"· سلفة":""}</b>
       <span>{row.direction === "credit_to_partner" ? "+" : "−"}{money(row.amount)}</span>
       {row.voucher_id && <Link href={`/dashboard/finance/vouchers/${row.voucher_id}`}>السند</Link>}
     </div>)}</div>

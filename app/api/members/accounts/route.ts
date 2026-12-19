@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (auth.session!.role !== "admin") return Response.json({ error: "للإدارة فقط." }, { status: 403 });
   try {
     assertWriteAccess();
-    const response = await supabaseRest("members?select=id,full_name,member_code,login_username&login_username=is.null&order=full_name.asc&limit=60");
+    const response = await supabaseRest("members?archived_at=is.null&select=id,full_name,member_code,login_username&login_username=is.null&order=full_name.asc&limit=60");
     if (!response.ok) throw new Error("members read failed");
     const members = await response.json() as Array<{ id: string; full_name: string; member_code: string | null; login_username: string | null }>;
     const accounts = [];

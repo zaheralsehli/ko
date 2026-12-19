@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   try {
     assertWriteAccess();
-    const memberResponse = await supabaseRest(`members?select=id,assigned_coach_id&id=eq.${id}&limit=1`);
+    const memberResponse = await supabaseRest(`members?archived_at=is.null&select=id,assigned_coach_id&id=eq.${id}&limit=1`);
     if (!memberResponse.ok) throw new Error();
     const [member] = await memberResponse.json();
     if (!member) return Response.json({ error: "المتدرب غير موجود." }, { status: 404 });

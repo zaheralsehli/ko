@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "بيانات الحضور غير صالحة." }, { status: 400 });
       }
       if (actor.role === "coach") {
-        const assigned = await supabaseRest(`members?select=id&id=eq.${body.memberId}&assigned_coach_id=eq.${actor.staffId}`);
+        const assigned = await supabaseRest(`members?archived_at=is.null&select=id&id=eq.${body.memberId}&assigned_coach_id=eq.${actor.staffId}`);
         if (!assigned.ok || !(await assigned.json()).length) return Response.json({ error: "المتدرب غير مخصص لك." }, { status: 403 });
       }
       const response = await supabaseRest("rpc/record_course_attendance", {

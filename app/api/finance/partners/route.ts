@@ -66,14 +66,14 @@ export async function POST(request: Request) {
       if (!validPeriod(from, to) || to >= clubDate()) return Response.json({ error: "اختر فترة انتهت قبل اليوم." }, { status: 400 });
       rpc = "finance_approve_partner_period";
       fields = { p_from: from, p_to: to, p_actor: actor };
-    } else if (body?.operation === "payout") {
+    } else if (body?.operation === "payout" || body?.operation==="advance") {
       const amount = Number(body.amount);
       const key = text(body.idempotencyKey, 100);
       if (!isUuid(body.partnerId) || !isUuid(body.accountId) || !Number.isFinite(amount) || amount <= 0
         || amount > 999999999999 || Number(amount.toFixed(2)) !== amount || !key) {
         return Response.json({ error: "اختر الشريك وحساب الصرف والمبلغ." }, { status: 400 });
       }
-      rpc = "finance_pay_partner_distribution";
+      rpc = body.operation==="advance"?"ko_partner_advance":"finance_pay_partner_distribution";
       fields = { p_partner: body.partnerId, p_account: body.accountId, p_amount: amount, p_key: key, p_actor: actor };
     } else {
       return Response.json({ error: "العملية غير صالحة." }, { status: 400 });

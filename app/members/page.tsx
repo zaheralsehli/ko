@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money, StatusBadge } from "@/app/_components/admin-shell";
 import { BulkAccounts } from "@/app/_components/bulk-accounts";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
+import { postMember } from "@/app/_components/member-management";
 import { MembershipTerm } from "@/app/_components/membership-term";
 
 type Member = {
@@ -42,12 +43,12 @@ export default function MembersPage() {
     if (!quickRenewal?.subscription?.courses) return;
     setReceipt(null); setRenewing(true); setNotice("");
     const form = new FormData(event.currentTarget);
-    const body = { courseId: quickRenewal.subscription.courses.id, endDate: form.get("endDate"), months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
+    const body = { courseId: quickRenewal.subscription.courses.id, startDate:form.get("startDate"), endDate: form.get("endDate"), months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
       amount: Number(form.get("amount")), paid: form.get("paid") === "on", method: form.get("method") };
     const draft = JSON.stringify([quickRenewal.id, body]);
     if (retry.current?.draft !== draft) retry.current = { draft, key: crypto.randomUUID() };
     try {
-      const response = await fetch(`/api/members/${quickRenewal.id}/renew`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, idempotencyKey: retry.current.key }) });
+      const response = await postMember(`/api/members/${quickRenewal.id}/renew`,body,retry.current.key);
       const data = await response.json();
       if (!response.ok) { setNotice(data.error || "تعذر إتمام التجديد."); return; }
       retry.current = null;
@@ -77,7 +78,7 @@ export default function MembersPage() {
     finally { setRenewing(false); }
   }
 
-  const content = state === "loading" ? <LoadingState /> : state === "error" ? <ErrorState message="تعذر تحميل المتدربين. تحقق من صلاحية الإدارة واتصال Supabase." /> : rows.length === 0 ? <EmptyState title="لا يوجد متدربون" detail="أضف أول متدرب أو غيّر الفلاتر." /> : <article className="panel table-card"><div className="data-table"><table><thead><tr><th>المتدرب</th><th>الهاتف</th><th>واتساب سريع</th><th>الدورة الحالية</th><th>الكابتن</th><th>التجديد</th><th>إجمالي الاشتراك</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><td><b>{row.full_name}</b><small>{row.member_code || "—"}</small></td><td>{row.phone || "—"}</td><td><WhatsAppAction phone={row.whatsapp || row.phone} name={row.full_name} /></td><td>{row.subscription?.courses ? <><b>{row.subscription.courses.name}</b><small>{money(row.subscription.amount)}</small></> : "لا يوجد اشتراك"}</td><td>{row.staff?.full_name || "غير مخصص"}</td><td>{row.renewal_date || "—"}</td><td>{money(row.subscription?.amount ?? row.monthly_fee)}</td><td><StatusBadge>{row.membership_status}</StatusBadge></td><td><div className="member-row-actions">{canManage && row.membership_status !== "مجمّد" && row.subscription?.courses && <button className="secondary-button" onClick={() => { setNotice(""); setQuickRenewal(row); }}>تجديد سريع</button>}<Link href={`/members/${row.id}`}>التفاصيل ←</Link></div></td></tr>)}</tbody></table></div></article>;
+  const content = state === "loading" ? <LoadingState /> : state === "error" ? <ErrorState message="تعذر تحميل المتدربين. تحقق من صلاحية الإدارة واتصال Supabase." /> : rows.length === 0 ? <EmptyState title="لا يوجد متدربون" detail="أضف أول متدرب أو غيّر الفلاتر." /> : <article className="panel table-card"><div className="data-table"><table><thead><tr><th>المتدرب</th><th>الهاتف</th><th>واتساب سريع</th><th>الدورة الحالية</th><th>الكابتن</th><th>التجديد</th><th>إجمالي الاشتراك</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><td><b>{row.full_name}</b><small>{row.member_code || "—"}</small></td><td>{row.phone || "—"}</td><td><WhatsAppAction phone={row.whatsapp || row.phone} name={row.full_name} /></td><td>{row.subscription?.courses ? <><b>{row.subscription.courses.name}</b><small>{money(row.subscription.amount)}</small></> : "لا يوجد اشتراك"}</td><td>{row.staff?.full_name || "غير مخصص"}</td><td>{row.renewal_date || "—"}</td><td>{money(row.subscription?.amount ?? row.monthly_fee)}</td><td><StatusBadge>{row.membership_status}</StatusBadge></td><td><div className="member-row-actions">{canManage && row.membership_status !== "مؤرشف" && row.membership_status !== "مجمّد" && row.subscription?.courses && <button className="secondary-button" onClick={() => { setNotice(""); setQuickRenewal(row); }}>تجديد سريع</button>}<Link href={`/members/${row.id}`}>التفاصيل ←</Link></div></td></tr>)}</tbody></table></div></article>;
 
   return <AdminShell title="إدارة المتدربين" subtitle="الاشتراكات والأرصدة والحضور" active="/members" action={canManage && <button className="primary-button" onClick={() => {setReceipt(null); setDuplicate(null); setNotice(""); setAdding(value => !value);}}>{adding ? "إلغاء الإضافة" : "إضافة متدرب"}</button>}>
     {notice && <p className="notice">{notice} {receipt && canManage && <ClubMessage {...receipt} />}</p>}
@@ -102,7 +103,7 @@ export default function MembersPage() {
         <label className="check-field"><input type="checkbox" required />تأكدت أنه شخص آخر</label></div>}
       <button className="primary-button" disabled={renewing}>{renewing ? "جارٍ الإضافة…" : duplicate ? "إنشاء ملف منفصل" : "فتح الملف وتسجيل الاشتراك"}</button>
     </form></article>}
-    <div className="data-toolbar"><input aria-label="بحث في المتدربين" value={query} onChange={event => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الرقم أو الهاتف" /><select disabled={soon} aria-label="فلترة الحالة" value={status} onChange={event => setStatus(event.target.value)}><option value="">كل الحالات</option><option>نشط</option><option>مبدئي</option><option>بانتظار الدفع</option><option>موقوف</option><option>مجمّد</option></select></div>
+    <div className="data-toolbar"><input aria-label="بحث في المتدربين" value={query} onChange={event => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الرقم أو الهاتف" /><select disabled={soon} aria-label="فلترة الحالة" value={status} onChange={event => setStatus(event.target.value)}><option value="">كل الحالات</option><option>نشط</option><option>مبدئي</option><option>بانتظار الدفع</option><option>موقوف</option><option>مجمّد</option>{canManage&&<option>مؤرشف</option>}</select></div>
     {content}
     {quickRenewal && <div className="modal-backdrop"><section className="modal renewal-modal" role="dialog" aria-modal="true" aria-labelledby="quick-renewal-title"><button className="modal-close" disabled={renewing} aria-label="إغلاق" onClick={() => setQuickRenewal(null)}>×</button><form onSubmit={renewQuick}><p className="eyebrow">تجديد سريع</p><h2 id="quick-renewal-title">{quickRenewal.full_name}</h2><p>{quickRenewal.subscription?.courses?.name} · {quickRenewal.renewal_date || "اشتراك جديد"}</p>{notice && <p role="alert">{notice}</p>}
       <MembershipTerm renewal={quickRenewal.renewal_date} price={quickRenewal.subscription?.courses?.monthly_price ?? 0} initial={quickRenewal.discount_percent}>

@@ -9,6 +9,8 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams; const q = text(params.get("q")); const status = text(params.get("status"));
   try {
     const filters = ["select=id,member_code,full_name,phone,whatsapp,discount_percent,resume_on,membership_status,renewal_date,monthly_fee,assigned_coach_id,avatar_url,staff:staff!members_assigned_coach_id_fkey(full_name)", "order=created_at.desc", "limit=200"];
+    if(status==="مؤرشف"&&!auth.session!.supervisor&&auth.session!.role!=="admin")return outsideDepartment();
+    filters.push(status==="مؤرشف"?"archived_at=not.is.null":"archived_at=is.null");
     if (params.get("renewals")==="soon") {
       const today=clubDate();
       filters[1]="order=renewal_date.asc,id.asc";
@@ -16,7 +18,7 @@ export async function GET(request: Request) {
     }
     if (q) filters.push(`or=(full_name.ilike.*${encodeURIComponent(q)}*,member_code.ilike.*${encodeURIComponent(q)}*,phone.ilike.*${encodeURIComponent(q)}*)`);
     if (status === "مجمّد") filters.push("resume_on=gt."+clubDate());
-    else if (status) filters.push(`membership_status=eq.${encodeURIComponent(status)}`);
+    else if (status && status!=="مؤرشف") filters.push(`membership_status=eq.${encodeURIComponent(status)}`);
     if (auth.session?.role === "coach") filters.push(staffFilter(auth.session, "assigned_coach_id").slice(1));
     const [membersResponse, subscriptionsResponse] = await Promise.all([supabaseRest(`members?${filters.join("&")}`), supabaseRest(`subscriptions?select=member_id,course_id,end_date,status,amount,${auth.session!.staffScope ? "courses!inner" : "courses"}(id,name,monthly_price,coach_id)${staffFilter(auth.session!, "courses.coach_id")}`)]);
     if (!membersResponse.ok || !subscriptionsResponse.ok) throw new Error();
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
       if (!roster.ok) throw new Error();
       coaches = await roster.json();
     }
-    return Response.json({ supervisor, coaches, canManage: supervisor || auth.session?.role === "admin", members: members.filter(m => !((status === 'نشط' || params.get('renewals') === 'soon') && String(m.resume_on || '') > clubDate())).map(member => ({ ...member, membership_status:String(member.resume_on || '') > clubDate() ? 'مجمّد' : member.membership_status, subscription: latest.get(String(member.id))?.courses?.coach_id === member.assigned_coach_id ? latest.get(String(member.id)) : null })) });
+    return Response.json({ supervisor, coaches, canManage: supervisor || auth.session?.role === "admin", members: members.filter(m => !((status === 'نشط' || params.get('renewals') === 'soon') && String(m.resume_on || '') > clubDate())).map(member => ({ ...member, membership_status:status==="مؤرشف"?status:String(member.resume_on || '') > clubDate() ? 'مجمّد' : member.membership_status, subscription: latest.get(String(member.id))?.courses?.coach_id === member.assigned_coach_id ? latest.get(String(member.id)) : null })) });
   } catch { return Response.json({ error: "تعذر تحميل المتدربين." }, { status: 503 }); }
 }
 

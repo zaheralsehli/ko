@@ -4,7 +4,7 @@ import { supabaseRest } from "@/lib/supabase-rest";
 export async function GET(request: Request) {
   const auth = await requireRole(request, ["admin", "coach"]); if (auth.response) return auth.response;
   try {
-    const [staffResponse, coursesResponse, membersResponse, payoutsResponse] = await Promise.all([supabaseRest("staff?select=*&order=full_name.asc"), supabaseRest("courses?select=id,coach_id,name,status"), supabaseRest("members?select=id,assigned_coach_id&membership_status=eq.%D9%86%D8%B4%D8%B7"), supabaseRest("coach_payouts?select=staff_id,amount")]);
+    const [staffResponse, coursesResponse, membersResponse, payoutsResponse] = await Promise.all([supabaseRest("staff?select=*&order=full_name.asc"), supabaseRest("courses?select=id,coach_id,name,status"), supabaseRest("members?archived_at=is.null&select=id,assigned_coach_id&membership_status=eq.%D9%86%D8%B4%D8%B7"), supabaseRest("coach_payouts?select=staff_id,amount")]);
     if (!staffResponse.ok || !coursesResponse.ok || !membersResponse.ok || !payoutsResponse.ok) throw new Error();
     const [staff,courses,members,payouts] = await Promise.all([staffResponse.json(),coursesResponse.json(),membersResponse.json(),payoutsResponse.json()]) as [Array<Record<string,unknown>>,Array<{coach_id:string|null}>,Array<{assigned_coach_id:string|null}>,Array<{staff_id:string;amount:number}>];
     const visible = auth.session?.role === "coach" ? staff.filter(row => canSeeStaff(auth.session!, row.id)) : staff;

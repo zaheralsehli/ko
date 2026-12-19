@@ -51,7 +51,7 @@ export async function GET(request: Request) {
       session.supervisor ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount),courses!inner(coach_id)${staffFilter(session,"courses.coach_id")}${dateFilter("issued_at")}&order=id.asc`) : fullView ? rows<Invoice>(`invoices?select=total,status,due_date,payments(amount)${dateFilter("issued_at")}&order=id.asc`) : [],
       fullView ? rows<Closing>("cash_days?select=id&closed_at=is.null&order=id.asc") : [],
       fullView ? rows<{amount:number}>(`monthly_payroll?select=amount&salary_month=gte.${from}&salary_month=lte.${to}&order=salary_month.asc,employee.asc`) : [],
-      dashboard ? rows<MemberState>("members?select=membership_status,renewal_date,resume_on&order=id.asc") : [],
+      dashboard ? rows<MemberState>("members?archived_at=is.null&select=membership_status,renewal_date,resume_on&order=id.asc") : [],
       dashboard ? rows<TeamRow>("staff?select=id,full_name&supervises=eq.false&order=id.asc") : [],
       dashboard ? supabaseRest("rpc/finance_partner_distribution_preview", {
         method:"POST", body:JSON.stringify({p_start:from,p_end:to})

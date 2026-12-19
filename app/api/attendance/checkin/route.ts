@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   if (!parsed) return Response.json({ error: "الكود غير صالح. اطلب من المتدرب فتح الكود من حسابه." }, { status: 400 });
   try {
     assertWriteAccess();
-    const read = await supabaseRest(`members?select=id,full_name,member_code,avatar_url,qr_version,resume_on,membership_status,assigned_coach_id&id=eq.${parsed.memberId}&limit=1`);
+    const read = await supabaseRest(`members?archived_at=is.null&select=id,full_name,member_code,avatar_url,qr_version,resume_on,membership_status,assigned_coach_id&id=eq.${parsed.memberId}&limit=1`);
     if (!read.ok) throw new Error("member read failed");
     const [member] = await read.json() as Member[];
     if (!member) return Response.json({ error: "المتدرب غير موجود." }, { status: 404 });

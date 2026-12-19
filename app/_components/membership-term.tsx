@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clubDate, nextCalendarDate } from "@/lib/club-date";
+import { clubDate, isCalendarDate, nextCalendarDate } from "@/lib/club-date";
 import { membershipQuote, terms } from "@/lib/membership-term";
 
 export function MembershipTerm({ renewal, price, initial=0, children }: { initial?:number; children?:React.ReactNode; renewal: string | null; price: number }) {
@@ -8,7 +8,8 @@ export function MembershipTerm({ renewal, price, initial=0, children }: { initia
   const [override, setOverride] = useState<string | null>(null);
   const [percent,setPercent] = useState(true);
   const [discount, setDiscount] = useState(initial ? String(initial) : "");
-  const quote = membershipQuote(clubDate(), renewal, months, price);
+  const [start,setStart]=useState(()=>membershipQuote(clubDate(),renewal,1,price).base);
+  const quote = membershipQuote(isCalendarDate(start)&&start<"9999-01-01"?start:clubDate(),null,months,price);
   const custom = customDate !== null;
   const manual = override !== null && override !== quote.amount;
   const gross = Math.round(Number(override ?? quote.amount) * 100);
@@ -19,6 +20,8 @@ export function MembershipTerm({ renewal, price, initial=0, children }: { initia
   const reduction = Math.max(custom ? 0 : Math.round(Number(quote.amount) * 100), gross) - net;
   return <>
     <input type="hidden" name="months" value={custom ? 0 : months} />
+    <label>بداية الاشتراك<input name="startDate" type="date" required max="9998-12-31" value={start} onChange={e=>setStart(e.target.value)}/></label>
+    {start<clubDate() && <p className="wide">القبض يُسجَّل اليوم. لا تُعد تسجيل دفعة سبق إدخالها.</p>}
     <label>مدة الاشتراك
       <select value={custom ? 0 : months} onChange={e => {
         const value = Number(e.target.value);

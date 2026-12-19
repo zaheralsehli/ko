@@ -40,10 +40,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const courseIds = courses.map(course => course.id);
     const subs = courseIds.length ? await rows<Sub>(`subscriptions?select=member_id,course_id,start_date,end_date,status,amount&course_id=in.(${courseIds.join(",")})&order=end_date.desc`) : [];
     const members = await rows<{ id: string; full_name: string; member_code: string | null; phone: string | null; avatar_url: string | null; membership_status: string; assigned_coach_id: string | null }>(
-      `members?select=id,full_name,member_code,phone,avatar_url,membership_status,assigned_coach_id&assigned_coach_id=eq.${id}&order=full_name.asc&limit=500`);
+      `members?archived_at=is.null&select=id,full_name,member_code,phone,avatar_url,membership_status,assigned_coach_id&assigned_coach_id=eq.${id}&order=full_name.asc&limit=500`);
     const courseName = new Map(courses.map(course => [course.id, course.name]));
     const trainees = members.map(member => {
-      const mine = subs.filter(sub => sub.member_id === member.id);
+      const mine = subs.filter(sub => sub.status!=="ملغى" && sub.member_id === member.id);
       const active = mine.find(sub => sub.status === "نشط" && sub.start_date <= today && sub.end_date >= today);
       const latest = active ?? mine[0];
       const daysLeft = active ? Math.round((Date.parse(active.end_date) - Date.parse(today)) / 86_400_000) : null;
@@ -64,7 +64,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       actorIds.length ? rows<{ id: string; full_name: string }>(`profiles?select=id,full_name&id=in.(${actorIds.join(",")})`) : [],
       otherMembers.length ? rows<{ id: string; full_name: string }>(`members?select=id,full_name&id=in.(${otherMembers.join(",")})`) : [],
       rows<{ accrued_amount: number; paid_amount: number; reversed_amount: number; created_at: string }>(`coach_commission_entries?select=accrued_amount,paid_amount,reversed_amount,created_at&coach_id=eq.${id}`),
-      rows<{ amount: number; paid_at: string; method: string; note: string | null }>(`coach_payouts?select=amount,paid_at,method,note&staff_id=eq.${id}&order=paid_at.desc&limit=50`),
+      rows<{ amount: number; paid_at: string; method: string; note: string | null }>(`coach_payouts?select=amount,paid_at,method,note&staff_id=eq.${id}&paid_at=gte.${encodeURIComponent(start)}&paid_at=lt.${encodeURIComponent(end)}&order=paid_at.desc`),
       rows<{ salary_month: string; financial_vouchers: { amount: number; occurred_at: string } | null }>(`salary_payments?select=salary_month,financial_vouchers(amount,occurred_at)&employee=eq.${id}&order=salary_month.desc&limit=24`).catch(() => []),
     ]);
     const accountName = new Map(accounts.map(a => [a.id, a.name]));
@@ -83,8 +83,11 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const earned = inPeriod.reduce((sum, c) => sum + Number(c.accrued_amount) - Number(c.reversed_amount), 0);
     const due = commissions.reduce((sum, c) => sum + Math.max(0, Number(c.accrued_amount) - Number(c.paid_amount) - Number(c.reversed_amount)), 0);
     const rule = rules.find(r => !r.course_id) ?? rules[0];
+    const partner=session.role==="admin"||session.staffId===id ? await supabaseRest("rpc/ko_partner_statement",{
+      method:"POST",body:JSON.stringify({p_staff:id,p_start:from,p_end:to})
+    }).then(async r=>{if(!r.ok)throw new Error();return r.json();}):null;
     return Response.json({
-      coach, period: { from, to }, courses,
+      partner, coach, period: { from, to }, courses,
       percentage: rule ? Number(rule.percentage) : null,
       trainees, counts,
       money: { collected, refunded, net: collected - refunded, earned, due, paidOut: payouts.reduce((sum, p) => sum + Number(p.amount), 0) },

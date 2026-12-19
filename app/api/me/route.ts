@@ -18,8 +18,8 @@ export async function GET(request: Request) {
   const id = session.memberId;
   try {
     const [[member], subscriptions, attendance, vouchers, medals] = await Promise.all([
-      rows<Record<string, unknown> & { qr_version: number }>(`members?select=id,full_name,member_code,login_username,avatar_url,phone,birth_date,weight_kg,belt,sport,qr_version,resume_on,membership_status,staff:staff!members_assigned_coach_id_fkey(full_name)&id=eq.${id}&limit=1`),
-      rows<{ start_date: string; end_date: string; status: string; amount: number; courses: { name: string; staff: { full_name: string } | null } | null }>(`subscriptions?select=start_date,end_date,status,amount,courses(name,staff:staff!courses_coach_id_fkey(full_name))&member_id=eq.${id}&order=end_date.desc&limit=12`),
+      rows<Record<string, unknown> & { qr_version: number }>(`members?archived_at=is.null&select=id,full_name,member_code,login_username,avatar_url,phone,birth_date,weight_kg,belt,sport,qr_version,resume_on,membership_status,staff:staff!members_assigned_coach_id_fkey(full_name)&id=eq.${id}&limit=1`),
+      rows<{ start_date: string; end_date: string; status: string; amount: number; courses: { name: string; staff: { full_name: string } | null } | null }>(`subscriptions?select=start_date,end_date,status,amount,courses(name,staff:staff!courses_coach_id_fkey(full_name))&member_id=eq.${id}&status=neq.${encodeURIComponent("ملغى")}&order=end_date.desc&limit=12`),
       rows<{ attended_at: string; method: string; status: string; courses: { name: string } | null }>(`attendance?select=attended_at,method,status,courses(name)&member_id=eq.${id}&order=attended_at.desc&limit=40`),
       rows<{ id: string; voucher_number: string; occurred_at: string; amount: number; direction: string; title: string; payment_method: string | null }>(`financial_vouchers?select=id,voucher_number,occurred_at,amount,direction,title,payment_method&member_id=eq.${id}&status=in.(${POSTED_VOUCHER_STATUSES})&order=occurred_at.desc&limit=40`),
       rows<{ result: string }>(`championships?select=result&owner_type=eq.member&owner_id=eq.${id}`).catch(() => []),

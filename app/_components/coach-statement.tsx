@@ -8,6 +8,7 @@ import { clubDate } from "@/lib/club-date";
 type Trainee = { id: string; name: string; code: string | null; phone: string | null; state: "active" | "ending" | "expired" | "none"; daysLeft: number | null; course: string | null; end: string | null; fee: number | null };
 type Payment = { id: string; number: string; at: string; amount: number; direction: string; title: string; trainee: string | null; traineeId: string | null; course: string | null; method: string | null; receivedIn: string | null; receivedBy: string | null };
 type Statement = {
+  partner?:{percentage:number;estimate:number|null;balance:number;total:number;draws:Array<{amount:number;at:string}>}|null;
   coach: { full_name: string; supervises: boolean; compensation_type: string };
   period: { from: string; to: string }; percentage: number | null;
   trainees: Trainee[]; counts: Record<Trainee["state"], number>;
@@ -35,12 +36,20 @@ export function CoachStatement({ staffId }: { staffId: string }) {
     return () => controller.abort();
   }, [staffId, from, to]);
   if (!data) return <section className="panel coach-statement">{error || "جارٍ تحميل الحساب…"}</section>;
+  const share=data.partner;
+  const balance=share?Math.round((share.balance+(share.estimate??0))*100)/100:0;
   const list = filter === "all" ? data.trainees : data.trainees.filter(t => t.state === filter);
   return <section className="coach-statement">
     <div className="statement-kpis">
       <article><small>المتدربين الدافعين</small><b>{data.counts.active + data.counts.ending}</b><span>من {data.trainees.length}</span></article>
-      <article><small>دخل من متدربيك بالفترة</small><b>{money(data.money.net)}</b><span>{data.payments.filter(p => p.direction === "income").length} دفعة</span></article>
-      {data.percentage !== null && data.percentage > 0 && <article><small>حصتك ({data.percentage}%)</small><b>{money(data.money.earned)}</b><span>المستحق غير المدفوع {money(data.money.due)}</span></article>}
+      <article><small>صافي قبض النادي من متدربيك</small><b>{money(data.money.net)}</b><span>{data.payments.filter(p => p.direction === "income").length} دفعة</span></article>
+      {share&&<>
+        <article><small>حصتك من صافي ربح النادي ({share.percentage}٪)</small><b>{share.estimate===null?"راجع الرصيد المعتمد":money(share.estimate)}</b><span>{share.estimate===null?"تتضمن الفترة توزيعاً معتمداً":"تقدير الفترة بعد المصاريف"}</span></article>
+        <article><small>سحوبات الفترة</small><b>{money(share.total)}</b><span>شاملة السلف</span></article>
+        <article><small>{balance<0?"سلفة متبقية عليك":"المتبقي لك"} {share.estimate!==null?"تقديرياً":""}</small><b>{money(Math.abs(balance))}</b><span>الرصيد المعتمد بعد السحوبات {money(share.balance)}</span></article>
+      </>}
+      {!share && data.percentage !== null && data.percentage > 0 && <article><small>حصتك ({data.percentage}%)</small><b>{money(data.money.earned)}</b><span>المستحق غير المدفوع {money(data.money.due)}</span></article>}
+      {!share&&data.percentage!==null&&data.percentage>0&&<article><small>إجمالي السحوبات خلال الفترة</small><b>{money(data.money.paidOut)}</b><span>المتبقي من كل الفترات {money(data.money.due)}</span></article>}
       {data.salaries.length > 0 && <article><small>آخر راتب</small><b>{money(data.salaries[0].amount)}</b><span>شهر {data.salaries[0].month?.slice(0, 7)}</span></article>}
     </div>
     <nav className="person-tabs">
@@ -61,6 +70,7 @@ export function CoachStatement({ staffId }: { staffId: string }) {
         <label>من<input type="date" value={from} onChange={e => e.target.value && setFrom(e.target.value)} /></label>
         <label>إلى<input type="date" value={to} onChange={e => e.target.value && setTo(e.target.value)} /></label>
       </div>
+      {share&&<><h3>سحوبات الشريك خلال الفترة</h3>{share.draws.map((d,i)=><p key={i}>{clubDate(new Date(d.at))} · {money(d.amount)}</p>)}<h3>دفعات المتدربين للنادي</h3></>}
       {data.payments.length ? <ul className="statement-list money">{data.payments.map(p => <li key={p.id}>
         <span><b>{p.trainee ?? p.title}</b>
           <small>{p.course ? `${p.course} · ` : ""}{new Date(p.at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}

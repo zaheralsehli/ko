@@ -21,9 +21,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     }
 
     const memberFilter = customer && session.memberId ? `&member_id=eq.${session.memberId}` : "";
-    const subscriptionFields = customer ? "id,member_id,start_date,end_date,status,amount" : `*,${session.staffScope ? "members!inner" : "members"}(id,member_code,full_name,phone,avatar_url)`;
+    const subscriptionFields = customer ? "id,member_id,start_date,end_date,status,amount" : `*,members!inner(id,member_code,full_name,phone,avatar_url)`;
     const subscriptions = customer && !session.memberId ? [] : await supabaseRest(
-      `subscriptions?select=${subscriptionFields}${staffFilter(session,"members.assigned_coach_id")}&course_id=eq.${id}${memberFilter}&order=end_date.desc`
+      `subscriptions?select=${subscriptionFields}${customer?"":"&members.archived_at=is.null"}&status=neq.${encodeURIComponent("ملغى")}${staffFilter(session,"members.assigned_coach_id")}&course_id=eq.${id}${memberFilter}&order=end_date.desc`
     ).then(async response => {
       if (!response.ok) throw new Error();
       return await response.json() as Array<{ member_id: string; status: string; amount: number }>;

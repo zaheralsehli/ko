@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/purity */
 
 import { CoachTransfer } from "@/app/_components/coach-transfer";
+import { postMember, Manage } from "@/app/_components/member-management";
 import { MembershipTerm } from "@/app/_components/membership-term";
 import { ClubMessage } from "@/app/_components/club-message";
 import Link from "next/link";
@@ -17,7 +18,7 @@ import { toMinorUnits } from "@/lib/payment-amount";
 type Detail = {
   member: Record<string, any>; subscriptions: any[]; invoices: any[]; payments: any[]; attendance: any[];
   progress: any[]; measurements: any[]; notes: any[];
-  canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; coach_id:string; schedule:string; monthly_price: number }>;
+  isAdmin:boolean; canManageBilling: boolean; canTrack: boolean; courses: Array<{ id: string; name: string; coach_id:string; schedule:string; monthly_price: number }>;
 };
 const tabs = ["نظرة عامة", "الأرشيف والبطولات", "الاشتراكات", "الحضور", "المدفوعات", "التقدم", "الملاحظات"];
 const paymentMethods = ["نقدي", "تحويل بنكي", "محفظة إلكترونية"];
@@ -53,10 +54,7 @@ export default function MemberProfile() {
     setReceipt("");
     setNotice("");
     try {
-      const response = await fetch(path, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, idempotencyKey: request.current.key }),
-      });
+      const response = await postMember(path,body,request.current.key);
       const result = await response.json();
       if (!response.ok) {
         setNotice(result.error || "تعذر الحفظ.");
@@ -81,7 +79,7 @@ export default function MemberProfile() {
     const form = new FormData(event.currentTarget);
     const paid = form.get("paid") === "yes";
     void save(`/api/members/${id}/renew`, {
-      courseId: form.get("courseId"), endDate: form.get("endDate"),
+      courseId: form.get("courseId"), startDate:form.get("startDate"), endDate: form.get("endDate"),
       months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
       amount: Number(form.get("amount")), paid, method: form.get("method"),
     }, paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
@@ -98,11 +96,12 @@ export default function MemberProfile() {
   if (!data) return <AdminShell title="ملف المتدرب" active="/members"><ErrorState message="تعذر تحميل الملف أو لا تملك صلاحية الوصول إليه." /></AdminShell>;
   const m = data.member;
   const frozen = m.resume_on > clubDate();
-  const current = data.subscriptions.find(s => s.status === "نشط" || s.status === "بانتظار الدفع") ?? data.subscriptions[0];
+  const current = data.subscriptions.find(s => s.status === "نشط" || s.status === "بانتظار الدفع");
   const course = data.courses.find(row => row.id === (selectedCourse || current?.course_id)) ?? data.courses[0];
   const invoice = data.invoices.find(row => row.id === selectedInvoice && row.amountDue > 0);
   const payment = data.payments.find(row => row.id === selectedPayment);
 
+  if(m.archived_at)return <AdminShell title="متدرب مؤرشف" active="/members"><article className="panel"><h2>{m.full_name}</h2><Manage id={id} action="restore"/><Link href="/members">رجوع للقائمة</Link></article></AdminShell>;
   return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
     <div className="profile-hero">
       <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
@@ -110,6 +109,7 @@ export default function MemberProfile() {
       <div className="profile-actions">
         {data.canManageBilling && !frozen && m.renewal_date && ["نشط","منتهي"].includes(m.membership_status) && <ClubMessage memberId={id} renewal={m.renewal_date} />}<Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
+    {tab===0&&data.canManageBilling&&<article className="panel"><Manage id={id} action="archive"/>{data.isAdmin&&<Manage id={id} action="delete" code={m.member_code||m.full_name}/>}</article>}
     {notice && <div className="notice" role="status">{notice} {receipt && data.canManageBilling && <ClubMessage memberId={id} paymentId={receipt} />}</div>}
     <section className="data-grid">
       <Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} />
@@ -136,7 +136,9 @@ export default function MemberProfile() {
         member={id} from={m.assigned_coach_id} name={m.assigned_coach?.full_name} frozen={frozen} saving={saving}
         activeCount={data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).length}
         onMove={body=>void save(`/api/members/${id}/transfer`,body,"تم النقل مع حفظ مستحقات الكابتن الأصلي.")} />}
-      <RecordList title="الاشتراكات" rows={data.subscriptions.map(s => ({ a: s.courses?.name || "دورة", b: `${s.start_date} ← ${s.end_date} · ${money(s.amount)} · ${s.status}` }))} />
+      <article className="panel"><h2>الاشتراكات</h2>{data.subscriptions.map(s=><div key={s.id}>
+        <b>{s.courses?.name} · {money(s.amount)} · {s.status}</b><p>من {s.start_date} إلى {s.end_date} · {data.invoices.find(i=>i.subscription_id===s.id)?.invoice_number}</p>
+        {data.canManageBilling&&!frozen&&["نشط","بانتظار الدفع"].includes(s.status)&&<Manage action="dates" id={id} sub={s}/>}</div>)}</article>
       {data.canManageBilling && (frozen || (current?.status === "نشط" && current.end_date >= clubDate())) &&
         <article className="panel"><h2>{frozen ? "الاشتراك مجمّد" : "تجميد الاشتراك"}</h2>
           {frozen ? <>
@@ -193,6 +195,7 @@ export default function MemberProfile() {
           {row.billing_owner && <span>صاحب الفاتورة · {row.billing_owner.full_name}</span>}
           {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
           <span>{row.title} · {money(row.total)} · {Number(row.total) === 0 && row.status==="paid" ? "إعفاء كامل" : row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
+          {data.canManageBilling&&row.status==="issued"&&row.subscription_id&&!data.payments.some(p=>p.invoice_id===row.id)&&<Manage action="void" id={id} invoice={row.id}/>}
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
             <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>
             <WhatsAppAction phone={m.whatsapp || m.phone} name={m.full_name} label="تذكير واتساب"
