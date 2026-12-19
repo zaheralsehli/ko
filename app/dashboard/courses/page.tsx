@@ -76,7 +76,27 @@ export default function DashboardCourses() {
           <td><b>{course.name}</b><small>{course.course_code || course.category || "دورة"} · {course.level || "كل المستويات"}</small></td>
           <td>{course.staff?.full_name || "غير محدد"}</td>
           <td>{course.sessions?.length ? course.sessions.map(s => `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : course.schedule || "لم يحدد"}</td>
-          <td>{course.enrolledCount} / {course.capacity}</td><td>{money(course.monthly_price)}</td><td><StatusBadge>{course.status}</StatusBadge></td>
+          <td>{course.enrolledCount} / {course.capacity}</td><td>{money(course.monthly_price)}
+            {data.canManage && <details><summary>تعديل السعر</summary>
+              <form className="data-form" onSubmit={async e=>{
+                e.preventDefault();
+                const form=e.currentTarget;
+                const price=Number(new FormData(form).get("price"));
+                setBusy(true);setError("");
+                try {
+                  const response=await fetch("/api/courses/"+course.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({monthly_price:price})});
+                  const result=await response.json();
+                  if(!response.ok) throw Error(result.error||"تعذر حفظ السعر.");
+                  setData(old=>old&&({...old,courses:old.courses.map(c=>c.id===course.id?{...c,monthly_price:result.course.monthly_price}:c)}));
+                  form.closest("details")?.removeAttribute("open");
+                } catch {setError("تعذر حفظ السعر. حدّث الصفحة وحاول مجدداً.");}
+                finally {setBusy(false);}
+              }}>
+                <label>السعر الشهري بالليرة الجديدة<input name="price" type="number" min="0.01" max="999999999999" step="0.01" defaultValue={course.monthly_price} required /></label>
+                <small>ينطبق على الاشتراكات والتجديدات القادمة فقط.</small>
+                <button className="secondary-button" disabled={busy}>حفظ السعر</button>
+              </form></details>}
+          </td><td><StatusBadge>{course.status}</StatusBadge></td>
           <td><Link href={`/dashboard/courses/${course.id}`}>عرض التفاصيل</Link></td>
         </tr>)}</tbody>
       </table></div>}

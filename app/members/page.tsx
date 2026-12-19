@@ -9,7 +9,7 @@ import { WhatsAppAction } from "@/app/_components/whatsapp-action";
 import { MembershipTerm } from "@/app/_components/membership-term";
 
 type Member = {
-  id: string; member_code: string | null; full_name: string; phone: string | null; whatsapp: string | null; membership_status: string; renewal_date: string | null; monthly_fee: number; staff: { full_name: string } | null;
+  id: string; discount_percent?:number; member_code: string | null; full_name: string; phone: string | null; whatsapp: string | null; membership_status: string; renewal_date: string | null; monthly_fee: number; staff: { full_name: string } | null;
   subscription: { courses: { id: string; name: string; monthly_price: number } | null; end_date: string; amount: number } | null;
 };
 
@@ -42,7 +42,7 @@ export default function MembersPage() {
     if (!quickRenewal?.subscription?.courses) return;
     setReceipt(null); setRenewing(true); setNotice("");
     const form = new FormData(event.currentTarget);
-    const body = { courseId: quickRenewal.subscription.courses.id, endDate: form.get("endDate"), months: Number(form.get("months")), discount: Number(form.get("discount")), discountReason: form.get("discountReason"),
+    const body = { courseId: quickRenewal.subscription.courses.id, endDate: form.get("endDate"), months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
       amount: Number(form.get("amount")), paid: form.get("paid") === "on", method: form.get("method") };
     const draft = JSON.stringify([quickRenewal.id, body]);
     if (retry.current?.draft !== draft) retry.current = { draft, key: crypto.randomUUID() };
@@ -105,7 +105,7 @@ export default function MembersPage() {
     <div className="data-toolbar"><input aria-label="بحث في المتدربين" value={query} onChange={event => setQuery(event.target.value)} placeholder="ابحث بالاسم أو الرقم أو الهاتف" /><select disabled={soon} aria-label="فلترة الحالة" value={status} onChange={event => setStatus(event.target.value)}><option value="">كل الحالات</option><option>نشط</option><option>مبدئي</option><option>بانتظار الدفع</option><option>موقوف</option><option>مجمّد</option></select></div>
     {content}
     {quickRenewal && <div className="modal-backdrop"><section className="modal renewal-modal" role="dialog" aria-modal="true" aria-labelledby="quick-renewal-title"><button className="modal-close" disabled={renewing} aria-label="إغلاق" onClick={() => setQuickRenewal(null)}>×</button><form onSubmit={renewQuick}><p className="eyebrow">تجديد سريع</p><h2 id="quick-renewal-title">{quickRenewal.full_name}</h2><p>{quickRenewal.subscription?.courses?.name} · {quickRenewal.renewal_date || "اشتراك جديد"}</p>{notice && <p role="alert">{notice}</p>}
-      <MembershipTerm renewal={quickRenewal.renewal_date} price={quickRenewal.subscription?.courses?.monthly_price ?? 0} />
-      <label>طريقة الدفع<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>محفظة إلكترونية</option></select></label><label className="check-field"><input name="paid" type="checkbox" defaultChecked />تم القبض الآن وتسجيل الدفعة</label><button className="primary-button wide" disabled={renewing}>{renewing ? "جارِ التجديد…" : "تأكيد التجديد"}</button></form></section></div>}
+      <MembershipTerm renewal={quickRenewal.renewal_date} price={quickRenewal.subscription?.courses?.monthly_price ?? 0} initial={quickRenewal.discount_percent}>
+      <label>طريقة الدفع<select name="method"><option>نقدي</option><option>تحويل بنكي</option><option>محفظة إلكترونية</option></select></label><label className="check-field"><input name="paid" type="checkbox" defaultChecked />تم القبض الآن وتسجيل الدفعة</label></MembershipTerm><button className="primary-button wide" disabled={renewing}>{renewing ? "جارِ التجديد…" : "تأكيد التجديد"}</button></form></section></div>}
   </AdminShell>;
 }

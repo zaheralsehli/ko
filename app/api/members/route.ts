@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const auth = await requireRole(request, ["admin", "coach"]); if (auth.response) return auth.response;
   const params = new URL(request.url).searchParams; const q = text(params.get("q")); const status = text(params.get("status"));
   try {
-    const filters = ["select=id,member_code,full_name,phone,whatsapp,resume_on,membership_status,renewal_date,monthly_fee,assigned_coach_id,avatar_url,staff:staff!members_assigned_coach_id_fkey(full_name)", "order=created_at.desc", "limit=200"];
+    const filters = ["select=id,member_code,full_name,phone,whatsapp,discount_percent,resume_on,membership_status,renewal_date,monthly_fee,assigned_coach_id,avatar_url,staff:staff!members_assigned_coach_id_fkey(full_name)", "order=created_at.desc", "limit=200"];
     if (params.get("renewals")==="soon") {
       const today=clubDate();
       filters[1]="order=renewal_date.asc,id.asc";

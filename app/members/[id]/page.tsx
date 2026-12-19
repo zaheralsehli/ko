@@ -66,7 +66,7 @@ export default function MemberProfile() {
       setSelectedCourse("");
       setSelectedInvoice("");
       setSelectedPayment("");
-      setNotice(successMessage);
+      setNotice(result.renewal?.waived ? "تم تفعيل الاشتراك بإعفاء كامل بدون دفعة." : successMessage);
       setReceipt(result.payment?.payment_id || result.renewal?.payment_id || "");
       await load();
     } catch {
@@ -82,7 +82,7 @@ export default function MemberProfile() {
     const paid = form.get("paid") === "yes";
     void save(`/api/members/${id}/renew`, {
       courseId: form.get("courseId"), endDate: form.get("endDate"),
-      months: Number(form.get("months")), discount: Number(form.get("discount")), discountReason: form.get("discountReason"),
+      months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
       amount: Number(form.get("amount")), paid, method: form.get("method"),
     }, paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
   }
@@ -178,9 +178,9 @@ export default function MemberProfile() {
             {data.courses.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
           </select></label>
           <MembershipTerm key={course.id + ":" + m.renewal_date}
-            renewal={m.renewal_date ?? null} price={course.monthly_price} />
+            renewal={m.renewal_date ?? null} price={course.monthly_price} initial={m.discount_percent}>
           <label>حالة الدفع<select name="paid"><option value="yes">مدفوع الآن</option><option value="no">فاتورة بانتظار الدفع</option></select></label>
-          <PaymentMethod />
+          <PaymentMethod /></MembershipTerm>
           <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>
         </form>
       </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />)}
@@ -192,7 +192,7 @@ export default function MemberProfile() {
           <b>{row.invoice_number}</b>
           {row.billing_owner && <span>صاحب الفاتورة · {row.billing_owner.full_name}</span>}
           {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
-          <span>{row.title} · {money(row.total)} · {row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
+          <span>{row.title} · {money(row.total)} · {Number(row.total) === 0 && row.status==="paid" ? "إعفاء كامل" : row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
             <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>
             <WhatsAppAction phone={m.whatsapp || m.phone} name={m.full_name} label="تذكير واتساب"

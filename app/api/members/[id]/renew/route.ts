@@ -8,11 +8,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const auth = await requireBilling(request); if (auth.response) return auth.response;
   const body = await request.json().catch(() => null) as Record<string,unknown> | null; const courseId = text(body?.courseId, 50); const endDate = text(body?.endDate, 20); const value = Number(body?.amount); const paid = body?.paid !== false; const method = text(body?.method,50) || "نقدي"; const rawKey = text(body?.idempotencyKey,100) || crypto.randomUUID();
   const discount = Number(body?.discount ?? 0);
+  const percent = body?.percent == null ? null : Number(body.percent);
+  if (percent !== null && (!Number.isFinite(percent) || percent<0 || percent>100 || Number(percent.toFixed(2))!==percent))
+    return Response.json({error:"نسبة الخصم من صفر حتى ١٠٠."},{status:400});
   const months = Number(body?.months ?? 0);
   const reason = text(body?.discountReason, 300);
   if (![0,1,2,3,6,12].includes(months) || !Number.isFinite(discount) || discount < 0 ||
-      Number(discount.toFixed(2)) !== discount || discount >= value || (discount > 0 && !reason)) {
-    return Response.json({error:"أدخل خصماً أقل من المبلغ مع سبب الخصم."},{status:400});
+      Number(discount.toFixed(2)) !== discount || discount > value || (discount > 0 && !reason)) {
+    return Response.json({error:"أدخل خصماً لا يتجاوز المبلغ مع سبب الخصم."},{status:400});
   }
   const key = auth.session!.supervisor && rawKey ? auth.session!.id + ":" + rawKey : rawKey;
   if (!isUuid(courseId) || (auth.session!.supervisor && !["نقدي","تحويل بنكي","محفظة إلكترونية"].includes(method)) || !isCalendarDate(endDate) || endDate < clubDate() || !Number.isFinite(value) || value <= 0
@@ -21,7 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const denied = await checkBillingTarget(auth.session!, id, "courses", courseId);
     if (denied) return denied;
     assertWriteAccess();
-    const response = await supabaseRest("rpc/ko_renew", { method: "POST", body: JSON.stringify({ p_member_id: id, p_course_id: courseId, p_end_date: endDate, p_amount: value, p_paid: paid, p_method: method, p_idempotency_key: key, p_discount: discount, p_reason: reason, p_actor: auth.session!.id, p_months: months }) });
+    const response = await supabaseRest("rpc/ko_renew_offer", { method: "POST", body: JSON.stringify({ p_member_id: id, p_course_id: courseId, p_end_date: endDate, p_amount: value, p_paid: paid, p_method: method, p_idempotency_key: key, p_discount: discount, p_reason: reason, p_actor: auth.session!.id, p_months: months, p_percent:percent, p_remember:body?.remember===true }) });
     if (!response.ok) {
       const error = await response.json().catch(() => null) as { message?: string } | null;
       if (error?.message === "Coach changed") return Response.json({error:"تغيّر الكابتن. حدّث الملف واختر دورة الكابتن الحالي."},{status:409});
