@@ -11,3 +11,9 @@ Only enroll opted-in members by recording the exact WhatsApp number, member and 
 ## Retention
 
 Install ops/ko-demo-retention.py as root-owned /usr/local/sbin/ko-demo-retention. Dry run without arguments. The daily timer runs --apply after the backup, retaining the current and two preceding releases. Archives exclude rebuildable node_modules and .next. Restore only with the matching database and uploads snapshot.
+
+## Production start checks
+
+Include the tracked .openai/hosting.json when packaging source. Confirm that the lockfile matches the dependencies, run the production build and all Node tests. For a fresh database cloned from a schema-only dump, preserve the matching auth.schema_migrations version rows from that same schema snapshot. Never copy demo logins, sessions or identities. Run the authentication service migration step against the isolated candidate before testing login. Starting only the HTTP service does not exercise its migration step.
+
+Before switching, check for new operational data, take a fresh backup and keep the previous database and release available. Set KO_UPLOAD_DIR to the production uploads directory. Retire the initial admin setup route once an administrator is confirmed. After switching, verify login and role scoping, confirm the application and backup service use the same database, then restore the fresh encrypted backup to an isolated database for the SQL tests. Never run fixture scripts against the live database.

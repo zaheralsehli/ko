@@ -17,7 +17,7 @@ assert exists(select from invoices where member_id=mid and total=0 and discount_
 assert not exists(select from payments where member_id=mid);
 assert not exists(select from financial_vouchers where member_id=mid);
 perform record_qr_attendance(mid,actor);
-begin perform ko_renew_offer(mid,course.id,finish+60,1700,true,'نقدي','bad',341,'خاص',actor,2,20,false);raise exception 'wrong %';exception when others then if sqlerrm<>'Invalid discount' then raise;end if;end;
+begin perform ko_renew_offer(mid,course.id,finish+60,1700,true,'نقدي','bad',341,'خاص',actor,2,20,false);raise exception 'wrong percentage';exception when others then if sqlerrm<>'Invalid discount' then raise;end if;end;
 a:=ko_renew_offer(mid,course.id,finish+60,1700,true,'نقدي','ok',340,'خاص',actor,2,20,true);
 assert exists(select from payments where id=(a->>'payment_id')::uuid and amount=1360);
 assert exists(select from coach_commission_entries where payment_id=(a->>'payment_id')::uuid and accrued_amount=680);
