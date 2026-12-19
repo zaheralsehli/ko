@@ -3,6 +3,7 @@ import { clubDate, isCalendarDate, nextCalendarDate } from "@/lib/club-date";
 import { membershipQuote, terms } from "@/lib/membership-term";
 
 export function MembershipTerm({ renewal, price, initial=0, children }: { initial?:number; children?:React.ReactNode; renewal: string | null; price: number }) {
+  const [payment,setPayment]=useState("yes");
   const [months, setMonths] = useState(1);
   const [customDate, setCustomDate] = useState<string | null>(null);
   const [override, setOverride] = useState<string | null>(null);
@@ -21,7 +22,7 @@ export function MembershipTerm({ renewal, price, initial=0, children }: { initia
   return <>
     <input type="hidden" name="months" value={custom ? 0 : months} />
     <label>بداية الاشتراك<input name="startDate" type="date" required max="9998-12-31" value={start} onChange={e=>setStart(e.target.value)}/></label>
-    {start<clubDate() && <p className="wide">القبض يُسجَّل اليوم. لا تُعد تسجيل دفعة سبق إدخالها.</p>}
+    {start<clubDate() && !free && payment==="yes" && <p className="wide">القبض يُسجَّل اليوم. إذا كانت الدفعة محسوبة من قبل اختر «مدفوع سابقاً».</p>}
     <label>مدة الاشتراك
       <select value={custom ? 0 : months} onChange={e => {
         const value = Number(e.target.value);
@@ -72,8 +73,19 @@ export function MembershipTerm({ renewal, price, initial=0, children }: { initia
     </label>}
     <div className="term-summary" aria-live="polite">
       {reduction > 0 && <span>مجموع الخصم بما فيه تخفيض السعر اليدوي {reduction / 100} ل.س</span>}
-      <strong>{net > 0 ? `الصافي المستحق ${net / 100} ل.س جديدة` : free ? "إعفاء كامل · اشتراك نشط بلا قبض أو عمولة" : "تحقّق من المبلغ والخصم."}</strong>
+      <strong>{net > 0 ? `صافي الاشتراك ${net / 100} ل.س جديدة` : free ? "إعفاء كامل · اشتراك نشط بلا قبض أو عمولة" : "تحقّق من المبلغ والخصم."}</strong>
     </div>
-    {!free && children}
+    {!free && <>
+      <label>حالة الدفع<select name="paid" value={payment} onChange={e=>setPayment(e.target.value)}>
+        <option value="yes">مدفوع الآن</option>
+        <option value="previous">مدفوع سابقاً</option>
+        <option value="no">فاتورة بانتظار الدفع</option>
+      </select></label>
+      {payment==="yes" && children}
+      {payment==="previous" && <div className="term-summary wide">
+        <strong>يُفعّل الاشتراك وتُسجّل الفاتورة مسدّدة دون قبض أو إيراد أو عمولة جديدة.</strong>
+        <label className="check-field"><input type="checkbox" required/>أؤكد أن مبلغ {net/100} ل.س جديدة محسوب مسبقاً</label>
+      </div>}
+    </>}
   </>;
 }

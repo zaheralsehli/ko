@@ -7,6 +7,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { id } = await context.params; if (!isUuid(id)) return Response.json({ error: "معرّف المتدرب غير صالح." }, { status: 400 });
   const auth = await requireBilling(request); if (auth.response) return auth.response;
   const body = await request.json().catch(() => null) as Record<string,unknown> | null; const courseId = text(body?.courseId, 50); const startDate=text(body?.startDate,20); const endDate = text(body?.endDate, 20); const value = Number(body?.amount); const paid = body?.paid !== false; const method = text(body?.method,50) || "نقدي"; const rawKey = text(body?.idempotencyKey,100) || crypto.randomUUID();
+  const previous=body?.previouslyPaid===true;
+  if((body?.previouslyPaid!==undefined&&typeof body.previouslyPaid!=="boolean")||(previous&&paid))
+    return Response.json({error:"اختر حالة دفع واحدة فقط."},{status:400});
   const discount = Number(body?.discount ?? 0);
   const percent = body?.percent == null ? null : Number(body.percent);
   if (percent !== null && (!Number.isFinite(percent) || percent<0 || percent>100 || Number(percent.toFixed(2))!==percent))
@@ -24,7 +27,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const denied = await checkBillingTarget(auth.session!, id, "courses", courseId);
     if (denied) return denied;
     assertWriteAccess();
-    const response = await supabaseRest("rpc/ko_period_renew", { method: "POST", body: JSON.stringify({ p_member_id: id, p_course_id: courseId, p_start:startDate,p_confirm:body?.confirmPending===true,p_end_date: endDate, p_amount: value, p_paid: paid, p_method: method, p_idempotency_key: key, p_discount: discount, p_reason: reason, p_actor: auth.session!.id, p_months: months, p_percent:percent, p_remember:body?.remember===true }) });
+    const response = await supabaseRest("rpc/ko_renew_settlement", { method: "POST", body: JSON.stringify({ p_member_id: id, p_course_id: courseId, p_start:startDate,p_confirm:body?.confirmPending===true,p_end_date: endDate, p_amount: value, p_previous:previous,p_paid: paid, p_method: method, p_idempotency_key: key, p_discount: discount, p_reason: reason, p_actor: auth.session!.id, p_months: months, p_percent:percent, p_remember:body?.remember===true }) });
     if (!response.ok) {
       const error = await response.json().catch(() => null) as { message?: string } | null;
       if(error?.message==="Pending bills")return Response.json({pending:true,error:"توجد فاتورة معلقة. راجع المدفوعات."},{status:409});

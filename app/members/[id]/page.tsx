@@ -77,12 +77,13 @@ export default function MemberProfile() {
   function renew(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const previouslyPaid=form.get("paid")==="previous";
     const paid = form.get("paid") === "yes";
     void save(`/api/members/${id}/renew`, {
       courseId: form.get("courseId"), startDate:form.get("startDate"), endDate: form.get("endDate"),
       months: Number(form.get("months")), discount: Number(form.get("discount")), percent: form.get("percent"), remember: form.has("remember"), discountReason: form.get("discountReason"),
-      amount: Number(form.get("amount")), paid, method: form.get("method"),
-    }, paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
+      amount: Number(form.get("amount")), paid, previouslyPaid, method: form.get("method"),
+    }, previouslyPaid?"تم حفظ الاشتراك كمدفوع سابقاً دون قبض جديد.":paid ? "تم حفظ الاشتراك والفاتورة والدفعة." : "تم حفظ الاشتراك وإصدار فاتورة بانتظار الدفع.");
   }
 
   function track(event: FormEvent<HTMLFormElement>, kind: string) {
@@ -137,7 +138,7 @@ export default function MemberProfile() {
         activeCount={data.subscriptions.filter(s=>["نشط","بانتظار الدفع"].includes(s.status)&&s.end_date>=clubDate()).length}
         onMove={body=>void save(`/api/members/${id}/transfer`,body,"تم النقل مع حفظ مستحقات الكابتن الأصلي.")} />}
       <article className="panel"><h2>الاشتراكات</h2>{data.subscriptions.map(s=><div key={s.id}>
-        <b>{s.courses?.name} · {money(s.amount)} · {s.status}</b><p>من {s.start_date} إلى {s.end_date} · {data.invoices.find(i=>i.subscription_id===s.id)?.invoice_number}</p>
+        <b>{s.courses?.name} · {money(s.amount)} · {s.status}{data.invoices.some(i=>i.subscription_id===s.id&&i.previously_paid)?" · مدفوع سابقاً":""}</b><p>من {s.start_date} إلى {s.end_date} · {data.invoices.find(i=>i.subscription_id===s.id)?.invoice_number}</p>
         {data.canManageBilling&&!frozen&&["نشط","بانتظار الدفع"].includes(s.status)&&<Manage action="dates" id={id} sub={s}/>}</div>)}</article>
       {data.canManageBilling && (frozen || (current?.status === "نشط" && current.end_date >= clubDate())) &&
         <article className="panel"><h2>{frozen ? "الاشتراك مجمّد" : "تجميد الاشتراك"}</h2>
@@ -181,7 +182,6 @@ export default function MemberProfile() {
           </select></label>
           <MembershipTerm key={course.id + ":" + m.renewal_date}
             renewal={m.renewal_date ?? null} price={course.monthly_price} initial={m.discount_percent}>
-          <label>حالة الدفع<select name="paid"><option value="yes">مدفوع الآن</option><option value="no">فاتورة بانتظار الدفع</option></select></label>
           <PaymentMethod /></MembershipTerm>
           <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>
         </form>
@@ -194,7 +194,7 @@ export default function MemberProfile() {
           <b>{row.invoice_number}</b>
           {row.billing_owner && <span>صاحب الفاتورة · {row.billing_owner.full_name}</span>}
           {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
-          <span>{row.title} · {money(row.total)} · {Number(row.total) === 0 && row.status==="paid" ? "إعفاء كامل" : row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
+          <span>{row.title} · {money(row.total)} · {row.previously_paid?"مدفوع سابقاً · دون قبض جديد":Number(row.total) === 0 && row.status==="paid" ? "إعفاء كامل" : row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
           {data.canManageBilling&&row.status==="issued"&&row.subscription_id&&!data.payments.some(p=>p.invoice_id===row.id)&&<Manage action="void" id={id} invoice={row.id}/>}
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
             <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>
