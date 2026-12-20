@@ -1,0 +1,19 @@
+.ko-staff table{border-collapse:collapse;width:100%;text-align:right}
+.ko-staff :is(th,td){padding:14px 12px;border-bottom:1px solid #e6d9c6}
+.ko-staff th{background:#efe4d2}
+.ko-staff td small,.ko-lines small{display:block;color:#6b594b;margin-block:4px}
+.ko-month-dialog{width:min(540px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;color:#211912;background:#fffcf6;border:1px solid #dbceb9;border-radius:18px;padding:22px;margin:auto}
+.ko-month-dialog::backdrop{background:#190f09a6}
+.ko-month-dialog .data-form{grid-template-columns:1fr}
+.ko-month-dialog .ko-lines{border-top:1px solid #dbceb9;margin-top:18px;padding-top:16px}
+@media(max-width:1100px){
+ .ko-staff.table-card{padding:0;background:transparent;box-shadow:none;border:0}
+ .ko-staff :is(table,tbody,tr,td){display:block;width:100%;min-width:0;white-space:normal}
+ .ko-staff thead{display:none}
+ .ko-staff tr{background:#fffaf2;border:1px solid #ddceb8;border-radius:14px;padding:6px 14px;margin-bottom:12px}
+ .ko-staff td{padding:10px 0}
+ .ko-staff td[data-label]{display:flex;align-items:center;gap:8px}
+ .ko-staff td[data-label]::before{content:attr(data-label);margin-inline-end:auto;color:#6b594b}
+ .ko-staff td:last-child{border:0}
+ .ko-staff .member-row-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+}

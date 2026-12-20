@@ -83,7 +83,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const earned = inPeriod.reduce((sum, c) => sum + Number(c.accrued_amount) - Number(c.reversed_amount), 0);
     const due = commissions.reduce((sum, c) => sum + Math.max(0, Number(c.accrued_amount) - Number(c.paid_amount) - Number(c.reversed_amount)), 0);
     const rule = rules.find(r => !r.course_id) ?? rules[0];
-    const partner=session.role==="admin"||session.staffId===id ? await supabaseRest("rpc/ko_partner_statement",{
+    const partner=session.role==="admin"||session.role==="investor"||session.supervisor||session.staffId===id ? await supabaseRest("rpc/ko_partner_statement",{
       method:"POST",body:JSON.stringify({p_staff:id,p_start:from,p_end:to})
     }).then(async r=>{if(!r.ok)throw new Error();return r.json();}):null;
     return Response.json({
