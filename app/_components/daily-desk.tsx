@@ -5,7 +5,7 @@ import { money } from "./admin-shell";
 import type { FinanceAccount } from "./finance-entry-forms";
 
 type Day={counts:{at:string;amount:number;note:string}[];original_count:number|null;id:string;unit:string;business_day:string;opened_at:string;closed_at:string|null;opening:number;expected:number;counted:number;explanation:string;received_at:string|null};
-type Pay={employee:string;salary_month:string;amount:number;full_name:string;voucher:string|null;voucher_number:string};
+type Pay={remaining:number;paid_total:number;employee:string;salary_month:string;amount:number;full_name:string;voucher:string|null;voucher_number:string};
 type State={today:string;days:Day[];balances:{unit:string;balance:number}[];salaries:Pay[]};
 const labels:Record<string,string>={office:"الإدارة",men:"الشباب",women:"النساء"};
 const time=(value:string|null)=>value?new Date(value).toLocaleString("ar-SY",{timeZone:"Asia/Damascus",dateStyle:"short",timeStyle:"medium"}):"—";
@@ -41,11 +41,13 @@ export function DailyDesk({admin,accounts,payroll,refresh,revision}:{admin:boole
  const {days,balances,salaries,today}=state;
  const employees=Array.from(new Map(salaries.map(p=>[p.employee,p])).values());
  const selected=employees.find(p=>p.employee===employee);
- const paid=salaries.find(p=>p.employee===employee&&p.salary_month===month+"-01")?.voucher;
+ const entry=salaries.find(p=>p.employee===employee&&p.salary_month===month+"-01");
+ const paid=entry?.voucher;
+ const remaining=entry?.remaining??selected?.amount??0;
  function salary(e:FormEvent<HTMLFormElement>){
    e.preventDefault();
    const account=new FormData(e.currentTarget).get("account");
-   void run({action:"salary",employee,month,account},"تأكيد صرف راتب "+selected?.full_name+" عن "+month+" بقيمة "+money(selected?.amount||0)+"؟");
+   void run({action:"salary",employee,month,account},"تأكيد صرف راتب "+selected?.full_name+" عن "+month+" بقيمة "+money(remaining)+"؟");
  }
  return <section className="panel finance-entry">
  <h2>{payroll?"سند صرف راتب":"الإقفال اليومي · توقيت دمشق"}</h2>
@@ -56,9 +58,9 @@ export function DailyDesk({admin,accounts,payroll,refresh,revision}:{admin:boole
  <label>الموظف<select required value={employee} onChange={e=>setEmployee(e.target.value)}>{employees.map(p=><option key={p.employee} value={p.employee}>{p.full_name}</option>)}</select></label>
  <label>شهر الراتب وسنته<input required type="month" min="2000-01" max={today.slice(0,7)} value={month} onChange={e=>setMonth(e.target.value)}/></label>
  <label>الصرف من<select required name="account">{accounts.filter(a=>["CASH-MAIN","BANK-MAIN","WALLET-MAIN"].includes(a.code)).map(a=><option value={a.id} key={a.id}>{a.code==="CASH-MAIN"?"نقد الإدارة · "+money(balances.find(x=>x.unit==="office")?.balance||0):a.name}</option>)}</select></label>
- {paid?<Link href={"/dashboard/finance/vouchers/"+paid}>مدفوع · عرض السند</Link>:<button className="primary-button" disabled={busy||!selected}>صرف {money(selected?.amount||0)}</button>}
+ {paid?<Link href={"/dashboard/finance/vouchers/"+paid}>مدفوع · عرض السند</Link>:<button className="primary-button" disabled={busy||!selected}>صرف {money(remaining)}</button>}
  </form>}
- {salaries.map(p=><div className="finance-account" key={p.employee+p.salary_month}><span>{p.full_name} · {p.salary_month.slice(0,7)}<small>{money(p.amount)}</small></span>{p.voucher?<Link href={"/dashboard/finance/vouchers/"+p.voucher}>{p.voucher_number}</Link>:<b>مستحق</b>}</div>)}
+ {salaries.map(p=><div className="finance-account" key={p.employee+p.salary_month}><span>{p.full_name} · {p.salary_month.slice(0,7)}<small>الراتب {money(p.amount)} · المدفوع {money(p.paid_total)} · المتبقي {money(p.remaining)}</small></span>{p.voucher?<Link href={"/dashboard/finance/vouchers/"+p.voucher}>{p.voucher_number}</Link>:<b>مستحق</b>}</div>)}
  </>:<>
  <p>افتح الصندوق يدوياً أو بأول حركة نقدية. بعد الإقفال يتوقف التسجيل النقدي حتى اليوم التالي. استلام الإدارة ينقل العهدة فقط.</p>
  {balances.map(({unit,balance})=>{

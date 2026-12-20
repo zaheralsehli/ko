@@ -9,7 +9,7 @@ type Course = {
   monthly_price: number; capacity: number; status: string; enrolledCount: number;
   staff?: { full_name?: string } | null; sessions?: Array<{ start_time: string; end_time: string }>;
 };
-type CourseList = { courses: Course[]; canManage: boolean; coaches: Array<{ id: string; full_name: string }> };
+type CourseList = { canCreate:boolean; courses: Course[]; canManage: boolean; coaches: Array<{ id: string; full_name: string }> };
 
 export default function DashboardCourses() {
   const [data, setData] = useState<CourseList | null>(null);
@@ -34,15 +34,15 @@ export default function DashboardCourses() {
     try {
       const response = await fetch("/api/courses", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(form.entries())),
+        body: JSON.stringify({...Object.fromEntries(form.entries()),days:form.getAll("days")}),
       });
       const result = await response.json();
       if (!response.ok) { setFormError(result.error || "تعذر إضافة الدورة."); return; }
       const coach = data?.coaches.find(row => row.id === result.course.coach_id);
       setData(value => value && ({
-        ...value, courses: [{ ...result.course, staff: coach, enrolledCount: 0, sessions: [] }, ...value.courses],
+        ...value, courses: [{ ...result.course, staff: coach, enrolledCount: 0 }, ...value.courses],
       }));
-      setEditing(false);
+      setQ("");setEditing(false);
     } catch {
       setFormError("تعذر الاتصال بالخادم.");
     } finally {
@@ -53,12 +53,17 @@ export default function DashboardCourses() {
   return <AdminShell active="/dashboard/courses" title="إدارة الدورات" subtitle="الدورات والسعة والمشتركون والحضور"
     action={<div className="header-actions">
       <Link className="secondary-button" href="/courses">عرض الموقع العام</Link>
-      {data?.canManage && <button className="primary-button" onClick={() => setEditing(value => !value)}>إضافة دورة</button>}
+      {data?.canCreate && <button className="primary-button" onClick={() => setEditing(value => !value)}>إضافة دورة</button>}
     </div>}>
     {editing && <article className="panel"><h2>دورة جديدة</h2>
       <form className="data-form" onSubmit={create}>
         <label>اسم الدورة<input name="name" required /></label>
-        <label>الجدول<input name="schedule" required /></label>
+        <fieldset className="wide"><legend>أيام التدريب</legend>
+          {["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map((day,i)=>
+            <label key={day} className="check-field"><input type="checkbox" name="days" value={i}/>{day}</label>)}
+        </fieldset>
+        <label>بداية الحصة<input type="time" name="start" required/></label>
+        <label>نهاية الحصة<input type="time" name="end" required/></label>
         <label>الكابتن<select name="coach_id" defaultValue="" required><option value="">اختر الكابتن</option>
           {data?.coaches.map(coach => <option key={coach.id} value={coach.id}>{coach.full_name}</option>)}
         </select></label>
@@ -75,7 +80,7 @@ export default function DashboardCourses() {
         <tbody>{rows.map(course => <tr key={course.id}>
           <td><b>{course.name}</b><small>{course.course_code || course.category || "دورة"} · {course.level || "كل المستويات"}</small></td>
           <td>{course.staff?.full_name || "غير محدد"}</td>
-          <td>{course.sessions?.length ? course.sessions.map(s => `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : course.schedule || "لم يحدد"}</td>
+          <td>{course.schedule || (course.sessions?.length ? course.sessions.map(s => `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}`).join(" · ") : "لم يحدد")}</td>
           <td>{course.enrolledCount} / {course.capacity}</td><td>{money(course.monthly_price)}
             {data.canManage && <details><summary>تعديل السعر</summary>
               <form className="data-form" onSubmit={async e=>{
