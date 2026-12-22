@@ -1,0 +1,16 @@
+.sheet {min-width:0;overflow-wrap:anywhere}
+.sheet h3{margin:18px 0 8px}
+.sheet p{line-height:1.8;margin:9px 0}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:12px 0}
+.tools [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ko-gold)}
+.sheet label{display:grid;gap:6px;max-width:100%}
+.sheet input{padding:10px;min-width:0;border:1px solid var(--ko-line);border-radius:9px;font:inherit;width:100%;max-width:240px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:9px}
+.metrics span,.line{display:grid;gap:6px;padding:12px;background:#f5ecdc;border-radius:12px;color:#4e402f;font-size:14px}
+.line{margin:10px 0}
+.metrics b,.line b{font-size:17px;color:#231d17}
+.sheet summary{cursor:pointer;padding-block:10px}
+@media print{
+ .tools,.sheet form,.sheet button,.sheet a,body:has(.sheet) :global(.mobile-tabbar),body:has(.sheet) :global(.finance-filters),body:has(.sheet) :global(.finance-module):not(:has(.sheet)){display:none!important}
+ .metrics,.line{break-inside:avoid}
+}

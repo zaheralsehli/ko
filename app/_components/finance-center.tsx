@@ -1,4 +1,5 @@
 "use client";
+import { Thursday } from "./thursday";
 import { ExcelButton } from "./excel-button";
 
 import Link from "next/link";
@@ -101,6 +102,8 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
       <Link key={path} className={section === path ? "active" : ""} aria-current={section === path ? "page" : undefined}
         href={path ? `/dashboard/finance/${path}` : "/dashboard/finance"}>{label}</Link>
     )}</nav>
+    {section==="coaches" && (fullView || (supervisor && data?.department==="men")) &&
+      <div className="finance-module"><Thursday refresh={refresh} revision={revision}/></div>}
     <div className="finance-filters">
       {table ? <input value={q} onChange={event => setQ(event.target.value)} aria-label="بحث بالقيود" placeholder="بحث باسم المتدرب أو رقم السند أو البيان" />
         : <><label>من<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
@@ -151,14 +154,14 @@ export function FinanceCenter({ section = "" }: { section?: string }) {
         {section === "settings" && <p>العمولة الافتراضية 50٪ من مبلغ الدفعة. نسبة العمولة تُحفظ عند تسجيلها.</p>}
         {section === "cashboxes" && <AccountBalances accounts={accounts} />}
       </article>
-      {(fullView || coach) && <article className="panel"><h2>ملخص الفترة</h2><div className="finance-mini-grid">
+      {(fullView || coach) && <article className="panel"><h2>ملخص عمولات التدريب</h2><div className="finance-mini-grid">
         {fullView && <span>صافي قابل للتوزيع<b>{money(overview.distributableNetProfit || 0)}</b></span>}
         <span>عمولات مستحقة<b>{money(overview.coachCommissionsDue || 0)}</b></span>
         <span>عمولات مدفوعة<b>{money(overview.coachCommissionsPaid || 0)}</b></span>
         {!!overview.coachCommissionOverpaid && <span>زيادة صُرفت قبل الاسترداد<b>{money(overview.coachCommissionOverpaid)}</b></span>}
       </div></article>}
       {section==="coaches"&&<article className="panel full">
-        <h2>عمولات الفترة · {from} — {to}</h2>
+        <h2>عمولات التدريب · {from} — {to}</h2>
         <p>الأسبوع من السبت للجمعة. المدفوع هو ما صُرف من عمولات الفترة المحددة حتى الآن.</p>
         {!data.coachTotals?.length&&<p>لا توجد عمولات في الفترة المختارة.</p>}
         {data.coachTotals?.map(c=><div className="finance-account" key={c.id}><span>{c.name}<small>المكتسب {money(c.earned)} · المدفوع {money(c.paid)}</small></span><b>المتبقي {money(c.due)}</b></div>)}

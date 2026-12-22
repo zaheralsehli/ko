@@ -9,7 +9,7 @@ import { ExpenseCategoryField, type CategoryChoice } from "@/app/_components/exp
 export type FinanceAccount = { id: string; code: string; name: string; kind: string; balance?: number };
 export type FinancePartner = { id: string; name: string };
 
-function useFinanceSubmission() {
+export function useFinanceSubmission() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [failure, setFailure] = useState<Record<string, unknown> | null>(null);
@@ -289,7 +289,7 @@ export function PartnerFinance({ from, to, accounts, onSaved }: {
   if (!data) return <p>جارٍ تحميل حسابات الشركاء…</p>;
   const investorPartners = data.partners.filter(row => row.partner_type === "investor");
   return <article className="panel full">
-    <h2>أرصدة الشركاء</h2>
+    <h2>أرصدة الشركاء</h2>{data.canManage&&<p>لسحب زاهر السحلي اختر شريك الإدارة والصندوق الرئيسي. اختر سلفة قبل الاعتماد أو صرف حصة بعده. السحب يخصم من رصيد الشريك والخزنة فقط.</p>}
     <div className="data-list">{data.partners.map(row => <div key={row.id}><b>{row.name}</b><span>{row.distribution_due<0?"سلفة أو رصيد عليه":"مستحق معتمد"} {money(Math.abs(row.distribution_due))}</span></div>)}</div>
     {!data.partners.length && <p>لا يوجد حساب شريك مرتبط بهذا الدخول.</p>}
     {data.preview && <section>
