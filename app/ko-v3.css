@@ -99,12 +99,12 @@
 .form-error { color: var(--ko-danger); }
 
 /* ---------- Phone layout ---------- */
-.mobile-tabbar, .mobile-scrim, .topbar-logo { display: none; }
+.mobile-tabbar, .mobile-scrim, .topbar-logo, .ko-open-menu, .ko-mobile-title, .ko-close-menu { display: none; }
 @media (max-width: 720px) {
   input, select, textarea { font-size: 16px !important; min-height: 44px; }
   textarea { min-height: 88px; }
   .primary-button, .secondary-button { min-height: 44px; }
-  .ko-dashboard .sidebar { position: fixed !important; inset: 0 0 0 auto; width: min(84vw, 320px) !important; height: 100dvh !important; z-index: 120; transform: translateX(105%); transition: transform .22s ease; overflow-y: auto; padding: 18px 14px calc(84px + env(safe-area-inset-bottom)) !important; border: 0 !important; }
+  .ko-dashboard .sidebar { position: fixed !important; inset: 0 0 0 auto; width: min(84vw, 320px) !important; height: 100dvh !important; z-index: 120; transform: translateX(105%); transition: transform .22s ease; overflow-y: auto; padding: calc(10px + env(safe-area-inset-top)) 14px calc(84px + env(safe-area-inset-bottom)) !important; border: 0 !important; }
   .ko-dashboard.menu-open .sidebar { transform: none; box-shadow: -20px 0 50px rgb(0 0 0 / 35%); }
   .ko-dashboard .sidebar nav { display: grid !important; gap: 2px; overflow: visible; }
   .ko-dashboard .sidebar .nav-item { min-height: 46px; font-size: 15px; padding: 0 12px; }
@@ -116,7 +116,27 @@
   .mobile-tabbar span { font-size: 19px; line-height: 1; }
   .mobile-tabbar a.active { color: #fff; background: var(--ko-accent-overlay); }
   .ko-dashboard .workspace { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .ko-dashboard .topbar { position: sticky; top: 0; z-index: 40; justify-content: flex-start !important; gap: 10px; }
+  .ko-dashboard .topbar {
+    position: sticky; top: 0; z-index: 40;
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px;
+    box-sizing: border-box; height: calc(58px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 12px 0;
+    background: #15110e !important; border-color: #c9a45c55 !important;
+    color: #fff8eb; backdrop-filter: none;
+  }
+  .ko-dashboard .topbar .portal-link { display:none; }
+  .topbar .ko-mobile-title { display:block; text-align:center; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .topbar .ko-open-menu, .ko-menu-head .ko-close-menu, .topbar .topbar-logo {
+    display:grid; place-items:center; width:44px; height:44px; padding:0;
+    border:0; border-radius:12px; background:transparent; color:var(--ko-gold); cursor:pointer;
+  }
+  .topbar .ko-open-menu, .ko-menu-head .ko-close-menu { background:#c9a45c18; }
+  .ko-dashboard .sidebar .ko-menu-toggle { display:none; }
+  .ko-dashboard .sidebar { visibility:hidden; overscroll-behavior:contain; min-height:0; }
+  .ko-dashboard.menu-open .sidebar { visibility:visible; }
+  .ko-dashboard .sidebar .ko-menu-head { flex:none; padding-bottom:12px; }
+  .ko-dashboard .sidebar .ko-menu-head .brand { display:flex; }
+  .ko-dashboard .sidebar .ko-menu-head .brand-logo { width:38px; height:38px; }
   .ko-dashboard .topbar .date-chip { display: none !important; }
   .topbar-logo { display: inline-flex; }
   .topbar-logo img { width: 36px; height: 36px; border-radius: 10px; background: var(--ko-cream); padding: 2px; }
@@ -260,14 +280,13 @@
 .ko-menu-icon {flex:none;color:var(--ko-gold)}
 .ko-dashboard .nav-item.active .ko-menu-icon {color:#fff}
 .ko-link-text {font:inherit}
+@media(min-width:721px){
 .ko-dashboard.ko-compact .sidebar {width:78px!important;padding:18px 10px!important}
 .ko-compact .ko-menu-head {flex-direction:column;gap:14px;padding-bottom:16px}
 .ko-compact .sidebar .ko-dashboard-brand span,.ko-dashboard.ko-compact .sidebar .club-switcher,
 .ko-compact .sidebar .ko-link-text,.ko-compact .sidebar .profile div {display:none!important}
 .ko-dashboard.ko-compact .sidebar .nav-item,.ko-dashboard.ko-compact .sidebar .profile {justify-content:center;padding-inline:0;gap:0}
 .ko-compact .sidebar .nav-item {min-height:46px}
-@media(max-width:720px){
-  .ko-dashboard.ko-compact .sidebar {padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
 }
 @media(prefers-reduced-motion:no-preference) and (min-width:721px){
   .ko-dashboard .sidebar {transition:width .18s ease}
