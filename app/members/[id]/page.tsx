@@ -65,7 +65,9 @@ export default function MemberProfile() {
       setSelectedCourse("");
       setSelectedInvoice("");
       setSelectedPayment("");
-      setNotice(result.renewal?.waived ? "تم تفعيل الاشتراك بإعفاء كامل بدون دفعة." : successMessage);
+      setNotice(result.payment?.commission != null
+        ? `تم تسجيل القبض. عمولة الكابتن ${money(result.payment.commission)} بنسبة ${result.payment.percentage}%.`
+        : result.renewal?.waived ? "تم تفعيل الاشتراك بإعفاء كامل بدون دفعة." : successMessage);
       setReceipt(result.payment?.payment_id || result.renewal?.payment_id || "");
       await load();
     } catch {
@@ -212,6 +214,28 @@ export default function MemberProfile() {
           {row.billing_owner && <span>صاحب الفاتورة · {row.billing_owner.full_name}</span>}
           {Number(row.discount_amount) > 0 && <span>قبل الخصم {money((toMinorUnits(row.total) + toMinorUnits(row.discount_amount)) / 100)} · خصم {money(row.discount_amount)} · {row.discount_reason}</span>}
           <span>{row.title} · {money(row.total)} · {row.previously_paid?"مدفوع سابقاً · دون قبض جديد":Number(row.total) === 0 && row.status==="paid" ? "إعفاء كامل" : row.status === "paid" ? "مدفوعة" : row.status === "void" ? "ملغاة" : `متبقي ${money(row.amountDue)}`}</span>
+          {data.canManageBilling && row.previously_paid && row.status==="paid" && row.subscription_id &&
+            row.billing_coach_id && Number(row.total)>0 && !data.payments.some(p=>p.invoice_id===row.id) &&
+            <details className="wide">
+              <summary style={{cursor:"pointer",fontWeight:700}}>تحويل إلى مدفوع الآن</summary>
+              <form className="data-form" onSubmit={event=>{
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const method = form.get("method");
+                if (!window.confirm(`تسجيل قبض اليوم بقيمة ${money(row.total)} بطريقة ${method} للفاتورة ${row.invoice_number}؟`)) return;
+                void save(`/api/members/${id}/invoices/${row.id}/payments`,{
+                  action:"collect_previous", confirmed:form.get("confirmed")==="yes", method, amount:Number(row.total)
+                },"تم تسجيل القبض.");
+              }}>
+                <p className="wide">سيُسجّل كامل مبلغ الفاتورة اليوم وتُحتسب عمولة {row.billing_owner?.full_name || "صاحب الفاتورة"} وفق النسبة المعتمدة، مع حفظ تواريخ الاشتراك.</p>
+                <PaymentMethod />
+                <label className="wide" style={{display:"flex",alignItems:"center",gap:8}}>
+                  <input type="checkbox" name="confirmed" value="yes" required style={{width:20,flexShrink:0}} />
+                  تأكدت أن المبلغ لم يُحتسب في الرصيد الافتتاحي أو بسند آخر، وأن العمولة لم تُسوَّ سابقاً.
+                </label>
+                <button type="submit" className="primary-button wide" disabled={saving}>{saving?"جارٍ التسجيل…":"تسجيل قبض "+money(row.total)}</button>
+              </form>
+            </details>}
           {data.canManageBilling&&row.status==="issued"&&row.subscription_id&&!data.payments.some(p=>p.invoice_id===row.id)&&<Manage action="void" id={id} invoice={row.id}/>}
           {data.canManageBilling && row.amountDue > 0 && <div className="member-row-actions">
             <button className="secondary-button" onClick={() => { setSelectedPayment(""); setSelectedInvoice(row.id); }}>تسجيل دفعة</button>
