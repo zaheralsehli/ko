@@ -4,21 +4,20 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ManagementReport } from "@/app/_components/management-report";
+import { useClubNavigation } from "@/app/_components/club-navigation";
 import { AdminShell } from "@/app/_components/admin-shell";
 type Role = "admin" | "coach" | "investor" | "customer";
-type Profile = { supervisor: boolean; role: Role; full_name: string; email: string; staffId?: string | null; memberId?: string | null };
 const links: Record<Role, Array<[string,string]>> = {
   admin: [["إدارة المتدربين","/members"],["إدارة الكباتن","/coaches"],["إدارة الدورات","/dashboard/courses"],["المواعيد والحجوزات","/schedule"],["مواعيد الأونلاين","/schedule/online"],["الحسابات","/finance"],["المستخدمون","/users"]],
   coach: [["أوقاتي المتاحة","/schedule"],["جلسات الأونلاين","/schedule/online"],["دوراتي","/dashboard/courses"],["ملفي ومستحقاتي","/coaches"],["المتدربون المخصصون","/members"]],
   investor: [["المتدربون","/members"],["الكباتن والموظفون","/coaches"],["الدورات","/dashboard/courses"],["الحجوزات","/schedule"],["المالية","/dashboard/finance"],["الشركاء","/dashboard/finance/partners"],["التقارير","/reports"],["المستخدمون","/users"]],
   customer: [["احجز موعداً","/book"],["التدريب الأونلاين","/online-learning"],["ملفي الرياضي","/members"],["المتجر","/shop"]],
 };
-export default function Portal(){const params=useParams<{role:Role}>();const router=useRouter();const[profile,setProfile]=useState<Profile|null>(null);const[message,setMessage]=useState("");const[showForm,setShowForm]=useState(false);
-useEffect(()=>{fetch("/api/auth/me").then(async response=>({ok:response.ok,data:await response.json()})).then(({ok,data})=>{
-  if(ok&&data.role==="customer"){router.replace("/me");return;}
-  if(!ok||data.role!==params.role){router.replace("/login");return;}
-  setProfile(data);
-}).catch(()=>router.replace("/login"));},[params.role,router]);
+export default function Portal(){const params=useParams<{role:Role}>();const router=useRouter();const {viewer}=useClubNavigation();const profile=viewer?.role===params.role?viewer:null;const[message,setMessage]=useState("");const[showForm,setShowForm]=useState(false);
+useEffect(()=>{
+  if(viewer?.role==="customer") router.replace("/me");
+  else if(viewer && viewer.role!==params.role) router.replace("/login");
+},[params.role,router,viewer]);
 async function createUser(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=new FormData(event.currentTarget);const response=await fetch("/api/admin/users",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fullName:form.get("name"),email:form.get("email"),password:form.get("password"),role:form.get("role")})});const data=await response.json();setMessage(response.ok?"تم إنشاء المستخدم وتفعيل حسابه.":data.error);if(response.ok)setShowForm(false)}async function logout(){await fetch("/api/auth/logout",{method:"POST"});router.push("/login")}
 if(!profile)return <main className="portal-loading" dir="rtl">جارٍ فتح بوابتك…</main>;const target=profile.role==="coach"&&profile.staffId?`/coaches/${profile.staffId}`:profile.role==="customer"&&profile.memberId?`/members/${profile.memberId}`:null;const shortcuts = profile.supervisor ? [
   ["متدربو القسم","/members"],["كادر القسم","/coaches"],["دورات القسم","/dashboard/courses"],

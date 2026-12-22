@@ -113,6 +113,11 @@
   .mobile-scrim { display: block; position: fixed; inset: 0; z-index: 110; border: 0; background: rgb(0 0 0 / 45%); }
   .mobile-tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; z-index: 130; inset: auto 0 0 0; background: #120f0d; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 8%); }
   .mobile-tabbar a, .mobile-tabbar button { display: grid; justify-items: center; gap: 2px; color: rgb(255 248 238 / 70%); font: inherit; font-size: 11px; text-decoration: none; background: none; border: 0; min-height: 52px; padding: 4px 0; border-radius: 10px; cursor: pointer; }
+  .mobile-tabbar :is(a,button) { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .mobile-tabbar :is(a,button):active { background: var(--ko-accent-overlay); color: #fff; }
+  @media (prefers-reduced-motion: no-preference) {
+    .mobile-tabbar :is(a,button) { transition: background-color .14s, color .14s; }
+  }
   .mobile-tabbar span { font-size: 19px; line-height: 1; }
   .mobile-tabbar a.active { color: #fff; background: var(--ko-accent-overlay); }
   .ko-dashboard .workspace { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }

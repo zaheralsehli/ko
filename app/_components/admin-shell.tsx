@@ -1,5 +1,6 @@
 "use client";
 import { visibleNavigation } from "@/lib/booking-navigation";
+import { useClubNavigation } from "./club-navigation";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -23,14 +24,7 @@ function MenuIcon({href}:{href:string}){
   return <svg className="ko-menu-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={menuPaths[href]??"M17 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0M4 21a8 6 0 0 1 16 0"}/></svg>;
 }
 export function AdminShell({ title, subtitle, children, action, active }: { title: string; subtitle?: string; children: ReactNode; action?: ReactNode; active?: string }) {
-  const [viewer,setViewer] = useState<{role:string;full_name:string;supervisor:boolean;staffId?:string|null} | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/auth/me", {signal: controller.signal})
-      .then(response => response.ok ? response.json() : null)
-      .then(setViewer).catch(() => {});
-    return () => controller.abort();
-  }, []);
+  const { viewer,menuOpen,setMenuOpen } = useClubNavigation();
   const home = viewer ? "/portal/" + viewer.role : "/login";
   const fullView = viewer?.role === "admin" || viewer?.role === "investor";
   const pathname = usePathname();
@@ -43,7 +37,6 @@ export function AdminShell({ title, subtitle, children, action, active }: { titl
     setCompact(!compact);
     try {localStorage.setItem("ko.sidebar.compact",compact?"0":"1");} catch {}
   }
-  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 720px)");
     const reset = () => setMenuOpen(false);
@@ -63,10 +56,8 @@ export function AdminShell({ title, subtitle, children, action, active }: { titl
       };
     }
     return () => mobile.removeEventListener("change", reset);
-  }, [menuOpen]);
-  useEffect(() => { const timer = window.setTimeout(() => setMenuOpen(false), 0); return () => window.clearTimeout(timer); }, [pathname]);
-  const tabs = ([[home, "الرئيسية", "⌂"], ["/attendance/scan", "الحضور", "▣"], ["/members", "المتدربون", "☺"], ["/dashboard/finance", "المالية", "▤"]] as const)
-    .filter(([href]) => (href !== "/dashboard/finance" || fullView || viewer?.supervisor) && (href !== "/attendance/scan" || viewer?.role !== "investor"));
+  }, [menuOpen,setMenuOpen]);
+  useEffect(() => { const timer = window.setTimeout(() => setMenuOpen(false), 0); return () => window.clearTimeout(timer); }, [pathname,setMenuOpen]);
   const navigation: Array<readonly [string, string]> = [
     ...(viewer?.role === "coach" && viewer.staffId ? [[`/coaches/${viewer.staffId}`, "حسابي ومتدربيني"] as const] : []),
     ...links.filter(([path]) => visibleNavigation(path)).filter(([path]) => (fullView && !(viewer?.role === "investor" && path === "/attendance/scan")) || (viewer?.role === "coach" && !["/reports","/users","/store"].includes(path))),
@@ -85,8 +76,6 @@ export function AdminShell({ title, subtitle, children, action, active }: { titl
       </button>
       <strong className="ko-mobile-title">{title}</strong>
       <Link className="topbar-logo" href={home} aria-label="KO Fighters"><img src="/ko-mark.png" alt="" width="36" height="36" /></Link><Link className="portal-link" href={home}>لوحة إدارة KO</Link><div className="date-chip">المبالغ بالليرة السورية الجديدة</div></header><div className="content data-content"><section className="page-heading"><div><p className="eyebrow">نادي KO · إدارة النادي</p><h1>{title}</h1>{subtitle && <p className="subhead">{subtitle}</p>}</div>{(viewer?.role === "admin" || active !== "/coaches" && active !== "/users") && action}</section>{children}</div></section>
-    <nav className="mobile-tabbar" aria-label="تنقل سريع">{tabs.map(([href, label, icon]) => <Link key={label} href={href} className={(active === href || (href === home && active === "/portal/admin")) ? "active" : ""}><span aria-hidden="true">{icon}</span>{label}</Link>)}
-      <button type="button" aria-expanded={menuOpen} aria-controls="ko-sidebar" onClick={() => setMenuOpen(open => !open)}><span aria-hidden="true">☰</span>المزيد</button></nav>
     {menuOpen && <button type="button" className="mobile-scrim" tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />}
   </main>;
 }
