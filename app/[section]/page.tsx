@@ -4,6 +4,8 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
 
+import { PasswordSettings } from "@/app/_components/password-settings";
+
 type Row = { id: string; name: string; detail: string; status: string; amount?: number };
 const sections = { assets: "الأصول والمصروفات", settings: "إعدادات النادي" } as const;
 
@@ -11,6 +13,19 @@ export default function SectionPage() {
   const { section } = useParams<{ section: string }>();
   const supported = section === "assets" || section === "settings";
   const settings = section === "settings";
+  const [role,setRole] = useState("");
+  useEffect(()=>{
+    if (!settings) return;
+    const controller = new AbortController();
+    fetch("/api/auth/me",{signal:controller.signal}).then(async res=>{
+      if (res.status===401) {window.location.replace("/login");return;}
+      if (!res.ok) throw new Error();
+      const user = await res.json();
+      setRole(user.role);
+    }).catch(()=>{if (!controller.signal.aborted) setRole("error");});
+    return ()=>controller.abort();
+  },[settings]);
+  const accountOnly = settings && role !== "admin" && role !== "investor";
   const [records, setRecords] = useState<Row[] | null>(null);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [notice, setNotice] = useState("");
@@ -26,11 +41,11 @@ export default function SectionPage() {
     if (!signal?.aborted) setError("تعذر تحميل سجلات القسم أو صلاحية الوصول إليها.");
   }), [section]);
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || accountOnly) return;
     const request = new AbortController();
     void load(request.signal);
     return () => request.abort();
-  }, [load, supported]);
+  }, [load, supported, accountOnly]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -52,6 +67,9 @@ export default function SectionPage() {
   }
 
   if (!supported) return <AdminShell title="القسم غير موجود"><ErrorState message="اختر قسمًا من قائمة إدارة النادي." /></AdminShell>;
+  if (accountOnly) return <AdminShell title="إعدادات الحساب" active="/settings">
+    {role==="error" ? <ErrorState message="تعذر تحميل الحساب." /> : role ? <PasswordSettings /> : <LoadingState />}
+  </AdminShell>;
   const visible = records?.filter(row => `${row.name} ${row.detail}`.toLowerCase().includes(q.trim().toLowerCase())) ?? [];
   const selected = editing === "new" ? null : editing;
   return <AdminShell title={sections[section]} active={`/${section}`}
@@ -59,6 +77,7 @@ export default function SectionPage() {
       <button className="secondary-button" disabled={!records} onClick={() => window.print()}>طباعة أو حفظ كملف</button>
       <button className="primary-button" disabled={!records} onClick={() => setEditing("new")}>{settings ? "إضافة إعداد" : "إضافة سجل"}</button>
     </div>}>
+    {settings && <PasswordSettings />}
     {notice && <p className="notice" role="status">{notice}</p>}
     {editing && <article className="panel"><form key={selected?.id ?? "new"} className="data-form" onSubmit={save}>
       <label>{settings ? "مفتاح الإعداد" : "الاسم"}<input name="name" defaultValue={selected?.name} readOnly={!!selected}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { authCookie, signInWithPassword } from "@/lib/supabase-auth";
+import { startSession } from "@/lib/account-session";
+import { signInWithPassword } from "@/lib/supabase-auth";
 import { supabaseRest } from "@/lib/supabase-rest";
 import type { AppRole } from "@/lib/request-auth";
 import { isTraineeUsername, traineeEmail, traineePassword } from "@/lib/trainee-access";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     const [profile] = await profileResponse.json() as Array<{ role: AppRole; full_name: string; active: boolean }>;
     if (!profile?.active || !roles.includes(profile.role)) return NextResponse.json({ error: "لا يوجد دور مفعّل لهذا الحساب. راجع الإدارة." }, { status: 403 });
     const response = NextResponse.json({ role: profile.role, fullName: profile.full_name });
-    response.headers.set("Set-Cookie", authCookie(session.access_token));
+    response.headers.set("Set-Cookie", await startSession(session.user.id));
     return response;
   } catch { return NextResponse.json({ error: "تعذر تسجيل الدخول الآن." }, { status: 500 }); }
 }

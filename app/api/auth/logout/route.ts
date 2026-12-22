@@ -1,2 +1,10 @@
 import { NextResponse } from "next/server";
-export async function POST() { const response = NextResponse.json({ ok: true }); response.headers.set("Set-Cookie", "nadiak_access_token=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"); return response; }
+import { endSession, sessionCookie } from "@/lib/account-session";
+
+export async function POST(request: Request) {
+  const response = await endSession(request)
+    .then(() => NextResponse.json({ok:true}))
+    .catch(() => NextResponse.json({error:"تعذّر إنهاء الجلسة على الخادم."},{status:503}));
+  response.headers.set("Set-Cookie",sessionCookie());
+  return response;
+}

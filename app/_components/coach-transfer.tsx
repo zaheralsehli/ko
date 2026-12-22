@@ -59,7 +59,7 @@ export function CoachTransfer({member,from,name,frozen,saving,activeCount,onMove
         <button className="primary-button" disabled={saving||!target}>مراجعة النقل وتأكيده</button>
       </form>)}
     {data && data.history.length>0 && <details><summary>سجل النقل</summary>
-      {data.history.map(h=><p key={h.id}>{new Date(h.transferred_at).toLocaleString("ar-SY",{timeZone:"Asia/Damascus"})} · من {h.from_name} إلى {h.to_name} · {h.course_name} · {h.reason}</p>)}
+      {data.history.map(h=><p key={h.id}>{new Date(h.transferred_at).toLocaleString("ar-SY-u-nu-latn",{timeZone:"Asia/Damascus"})} · من {h.from_name} إلى {h.to_name} · {h.course_name} · {h.reason}</p>)}
     </details>}
   </article>;
 }

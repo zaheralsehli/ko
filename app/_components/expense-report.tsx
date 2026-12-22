@@ -8,7 +8,7 @@ type Row = { id: string | null; name: string; total: number; count: number; men:
 type Report = { rows: Row[]; months: string[]; total: number; uncategorized: Array<{ id: string; title: string; amount: number; day: string }> };
 type Category = { id: string; name: string };
 
-const monthLabel = (month: string) => new Date(month + "-01T12:00:00").toLocaleDateString("ar-SY", { month: "long", year: "numeric" });
+const monthLabel = (month: string) => new Date(month + "-01T12:00:00").toLocaleDateString("ar-SY-u-nu-latn", { month: "long", year: "numeric" });
 
 /** Expenses grouped by standard category, with merge tools for the administration. */
 export function ExpenseReport({ from, to, admin, revision }: { from: string; to: string; admin: boolean; revision: number }) {

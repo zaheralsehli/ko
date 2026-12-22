@@ -62,7 +62,7 @@ export default function LoginPage() {
         <form method="post" onSubmit={submit}>
           <label>اسم المستخدم أو البريد<input name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" placeholder="ko1001 أو name@kofighters.com" required /></label>
           <label>كلمة المرور أو الرمز<input name="password" type="password" autoComplete="current-password" placeholder="••••••" required /></label>
-          <small className="login-hint">المتدرب: اسم المستخدم والرمز من ٦ أرقام اللي عطاك ياهن النادي.</small>
+          <small className="login-hint">المتدرب: اسم المستخدم والرمز من 6 أرقام اللي عطاك ياهن النادي.</small>
           {error && <p className="form-error">{error}</p>}
           <button type="submit" className="primary-button wide" disabled={!ready || loading}>
             {loading ? "جارِ التحقق…" : "دخول آمن"}

@@ -94,7 +94,7 @@ export default function ScanPage() {
         <div className="panel-heading"><h2>حضور اليوم</h2><b>{today?.count ?? 0}</b></div>
         {today?.checkins.length ? <ul className="trainee-list">{today.checkins.map(row => <li key={row.id}>
           <span><b>{row.name}</b><small>{row.course ?? "بدون دورة فعّالة"}</small></span>
-          <em>{new Date(row.at).toLocaleTimeString("ar-SY", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" })}</em>
+          <em>{new Date(row.at).toLocaleTimeString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" })}</em>
         </li>)}</ul> : <p className="muted">ما حدا سجّل حضور بالكود اليوم.</p>}
       </article>
     </section>

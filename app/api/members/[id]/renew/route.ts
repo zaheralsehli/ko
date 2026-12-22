@@ -13,7 +13,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const discount = Number(body?.discount ?? 0);
   const percent = body?.percent == null ? null : Number(body.percent);
   if (percent !== null && (!Number.isFinite(percent) || percent<0 || percent>100 || Number(percent.toFixed(2))!==percent))
-    return Response.json({error:"نسبة الخصم من صفر حتى ١٠٠."},{status:400});
+    return Response.json({error:"نسبة الخصم من صفر حتى 100."},{status:400});
   const months = Number(body?.months ?? 0);
   const reason = text(body?.discountReason, 300);
   if (![0,1,2,3,6,12].includes(months) || !Number.isFinite(discount) || discount < 0 ||

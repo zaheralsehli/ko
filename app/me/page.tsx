@@ -16,10 +16,12 @@ type Me = {
   qr: string;
 };
 
-const day = (value: string) => new Date(value).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus", weekday: "short", day: "numeric", month: "short" });
-const time = (value: string) => new Date(value).toLocaleTimeString("ar-SY", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" });
+const day = (value: string) => new Date(value).toLocaleDateString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus", weekday: "short", day: "numeric", month: "short" });
+const time = (value: string) => new Date(value).toLocaleTimeString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" });
 
 /** The trainee's own page: attendance QR first, then subscription, attendance and payments. */
+import { PasswordSettings } from "@/app/_components/password-settings";
+
 export default function TraineeHome() {
   const router = useRouter();
   const [data, setData] = useState<Me | null>(null);
@@ -91,6 +93,7 @@ export default function TraineeHome() {
       <span><small>الوزن</small><b>{m.weight_kg ? `${m.weight_kg} كغ` : "—"}</b></span>
       <span><small>الميداليات</small><b>🥇{data.medals.gold} 🥈{data.medals.silver} 🥉{data.medals.bronze}</b></span>
     </section>
+    {tab === "profile" && <PasswordSettings pin={!!m.login_username} />}
     {tab === "profile" && <PersonArchive type="member" id={m.id} />}
   </main>;
 }

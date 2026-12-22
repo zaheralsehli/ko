@@ -203,7 +203,7 @@ export default function MemberProfile() {
         </form>
       </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />)}
     </section>}
-    {tab === 3 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY")} · ${a.status}` }))} />}
+    {tab === 3 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY-u-nu-latn")} · ${a.status}` }))} />}
     {tab === 4 && <section className="split-grid">
       <article className="panel"><h2>الفواتير</h2>
         {data.invoices.length ? <div className="data-list">{data.invoices.map(row => <div key={row.id}>

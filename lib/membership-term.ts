@@ -1,4 +1,4 @@
-export const terms = [[1, "شهر"], [2, "شهران"], [3, "٣ أشهر"], [6, "٦ أشهر"], [12, "سنة"]] as const;
+export const terms = [[1, "شهر"], [2, "شهران"], [3, "3 أشهر"], [6, "6 أشهر"], [12, "سنة"]] as const;
 
 // Date-only arithmetic: clamp to the final day rather than spilling into the next month.
 export function membershipQuote(today: string, renewal: string | null, months: number, price: number) {

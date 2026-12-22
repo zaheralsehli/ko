@@ -99,7 +99,7 @@ export function FinanceEntryForm({ accounts, partners, onSaved, supervisor }: {
       {operation === "expense" && partners.length > 0 && <details>
         <summary>تحميل جزء من المصروف على الشركاء</summary>
         <p>المبلغ الذي لم يُخصّص لأي شريك يتحمّله النادي.</p>
-        {partners.map(partner => <label key={partner.id}>{partner.name}<input name={`partner-${partner.id}`} type="number" min="0" step="0.01" placeholder="٠" /></label>)}
+        {partners.map(partner => <label key={partner.id}>{partner.name}<input name={`partner-${partner.id}`} type="number" min="0" step="0.01" placeholder="0" /></label>)}
       </details>}
       {error && !suggestion && <p role="alert">{error}</p>}
       <button className="primary-button" disabled={busy}>{busy ? "جارِ تسجيل السند…" : "حفظ السند"}</button>

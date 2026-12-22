@@ -22,7 +22,7 @@ export function CheckinCard({ result }: { result: CheckinResult }) {
       <h2>{result.member.name}</h2>
       <p className="checkin-state">{stateText[result.state]}</p>
       {sub && <p>{sub.course ?? ""}{sub.active ? (sub.daysLeft === 0 ? " · ينتهي اليوم" : ` · باقي ${sub.daysLeft} يوم`) : ` · انتهى ${sub.end}`}</p>}
-      <small>{result.already ? "مسجّل حضوره اليوم من قبل" : "تم تسجيل الحضور ✓"} · {new Date(result.attendedAt).toLocaleTimeString("ar-SY", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" })}</small>
+      <small>{result.already ? "مسجّل حضوره اليوم من قبل" : "تم تسجيل الحضور ✓"} · {new Date(result.attendedAt).toLocaleTimeString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus", hour: "numeric", minute: "2-digit" })}</small>
     </div>
   </article>;
 }

@@ -14,7 +14,7 @@ export async function POST(request: Request, context: Context) {
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File) || file.size < 1) return Response.json({ error: "اختر صورة." }, { status: 400 });
-  if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "حجم الصورة أكبر من ٨ ميغابايت." }, { status: 413 });
+  if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "حجم الصورة أكبر من 8 ميغابايت." }, { status: 413 });
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffImage(bytes);
   if (!kind) return Response.json({ error: "الملف ليس صورة JPG أو PNG أو WEBP." }, { status: 415 });
@@ -32,7 +32,7 @@ export async function POST(request: Request, context: Context) {
     }
     const existing = await supabaseRest(`person_photos?select=id&owner_type=eq.${access.type}&owner_id=eq.${id}&limit=300`);
     const count = existing.ok ? (await existing.json()).length : 0;
-    if (count >= 300) return Response.json({ error: "وصل الأرشيف للحد الأعلى (٣٠٠ صورة)." }, { status: 409 });
+    if (count >= 300) return Response.json({ error: "وصل الأرشيف للحد الأعلى (300 صورة)." }, { status: 409 });
     saved = await saveImage(bytes, kind.ext);
     const primary = !championship && count === 0;
     const insert = await supabaseRest("person_photos", {

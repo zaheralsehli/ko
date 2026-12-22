@@ -2,7 +2,7 @@
 import { useState,useEffect,type FormEvent } from "react";
 type Entry={id:number;closed:boolean;reason:string;at:string;actor:string;net:number};
 type State={canManage:boolean;complete:boolean;history:Entry[]};
-const when=(value:string)=>new Date(value).toLocaleString("ar-SY",{timeZone:"Asia/Damascus",dateStyle:"medium",timeStyle:"short"});
+const when=(value:string)=>new Date(value).toLocaleString("ar-SY-u-nu-latn",{timeZone:"Asia/Damascus",dateStyle:"medium",timeStyle:"short"});
 
 export function MonthClosing({month,onSaved}:{month:string;onSaved:()=>void}) {
   const [data,setData]=useState<State|null>(null);
@@ -37,7 +37,7 @@ export function MonthClosing({month,onSaved}:{month:string;onSaved:()=>void}) {
   return <article className="ko-month">
     {data && <><div className="mg-row">
       <strong>شهر <bdi>{month}</bdi> · {closed?"مقفل":data.complete?"مفتوح":"جارٍ"}</strong>
-      {closed && <span>الصافي عند الإقفال <bdi>{Number(current.net).toLocaleString("ar-SY")}</bdi> ل.س</span>}
+      {closed && <span>الصافي عند الإقفال <bdi>{Number(current.net).toLocaleString("ar-SY-u-nu-latn")}</bdi> ل.س</span>}
       {!data.complete && <span>يتاح الإقفال بعد انتهاء الشهر بتوقيت دمشق.</span>}
       {data.canManage && data.complete && !editing && <button className="secondary-button" onClick={()=>setEditing(true)}>
         {closed?"إعادة فتح الشهر":"إقفال الشهر"}</button>}

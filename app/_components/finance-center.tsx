@@ -47,7 +47,7 @@ function VoucherTable({ rows }: { rows: Voucher[] }) {
         <td data-label="المتدرب والسند"><b>{row.members?.full_name||"—"}</b><br/><Link href={`/dashboard/finance/vouchers/${row.id}`}>{row.voucher_number}</Link></td>
         <td data-label="البيان"><b>{row.title}</b><small>{labels[row.category] || row.category}</small></td>
         <td data-label="النوع">{labels[row.voucher_type] || row.voucher_type}</td>
-        <td data-label="التاريخ">{new Date(row.occurred_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}</td>
+        <td data-label="التاريخ">{new Date(row.occurred_at).toLocaleDateString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus" })}</td>
         <td data-label="الحالة"><StatusBadge>{labels[row.status] || row.status}</StatusBadge></td>
         <td data-label="المبلغ" className={row.direction === "income" ? "green-text" : row.direction === "expense" ? "orange-text" : ""}>
           {row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""}{money(row.amount)}

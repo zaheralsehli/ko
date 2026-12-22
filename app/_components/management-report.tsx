@@ -14,7 +14,7 @@ type Data = {
     partners: {partner_id:string;name:string;percentage:number;entitlement:number}[];
   };
 };
-const num = new Intl.NumberFormat("ar-SY",{maximumFractionDigits:2});
+const num = new Intl.NumberFormat("ar-SY-u-nu-latn",{maximumFractionDigits:2});
 const fmt = (n:number) => num.format(Math.round(n*100)/100 || 0);
 const names = {men:"الشباب",women:"النساء",office:"الإدارة"};
 
@@ -93,7 +93,7 @@ function Summary({data}:{data:Data}){
       </table></div><p>الإيرادات غير المرتبطة بكابتن تدخل في إجمالي النادي فقط.</p>
     </article>
     <article><h2>حالة المتدربين اليوم · <bdi>{r.today}</bdi></h2>
-      <div className="mg-strip">{[["نشط",c.active],["ينتهي اليوم أو خلال ٧ أيام",c.expiring],["مجمّد",c.frozen],["انتهت مدته",c.expired]].map(([label,n])=><div key={label}>{label}<b>{fmt(Number(n))}</b></div>)}</div>
+      <div className="mg-strip">{[["نشط",c.active],["ينتهي اليوم أو خلال 7 أيام",c.expiring],["مجمّد",c.frozen],["انتهت مدته",c.expired]].map(([label,n])=><div key={label}>{label}<b>{fmt(Number(n))}</b></div>)}</div>
     </article>
   </>;
 }

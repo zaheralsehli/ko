@@ -8,7 +8,7 @@ type Day={counts:{at:string;amount:number;note:string}[];original_count:number|n
 type Pay={remaining:number;paid_total:number;employee:string;salary_month:string;amount:number;full_name:string;voucher:string|null;voucher_number:string};
 type State={today:string;days:Day[];balances:{unit:string;balance:number}[];salaries:Pay[]};
 const labels:Record<string,string>={office:"الإدارة",men:"الشباب",women:"النساء"};
-const time=(value:string|null)=>value?new Date(value).toLocaleString("ar-SY",{timeZone:"Asia/Damascus",dateStyle:"short",timeStyle:"medium"}):"—";
+const time=(value:string|null)=>value?new Date(value).toLocaleString("ar-SY-u-nu-latn",{timeZone:"Asia/Damascus",dateStyle:"short",timeStyle:"medium"}):"—";
 
 export function DailyDesk({admin,accounts,payroll,refresh,revision}:{admin:boolean;accounts:FinanceAccount[];payroll:boolean;refresh:()=>void;revision:number}) {
  const [state,setState]=useState<State>();
@@ -101,7 +101,7 @@ export function DailyDesk({admin,accounts,payroll,refresh,revision}:{admin:boole
    </>}
   </article>;
  })}
- <h3>سجل الفتح والإقفال · آخر ١٢٠ جلسة</h3>
+ <h3>سجل الفتح والإقفال · آخر 120 جلسة</h3>
  {days.map(d=><div key={d.id} className="finance-account"><span>{labels[d.unit]} · {d.business_day}
  <small>فتح {time(d.opened_at)} بمبلغ {money(d.opening)}</small>
  <small>إقفال {time(d.closed_at)} {d.received_at&&" · استلام "+time(d.received_at)}</small>

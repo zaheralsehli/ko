@@ -73,14 +73,14 @@ export function CoachStatement({ staffId }: { staffId: string }) {
       {share&&<><h3>سحوبات الشريك خلال الفترة</h3>{share.draws.map((d,i)=><p key={i}>{clubDate(new Date(d.at))} · {money(d.amount)}</p>)}<h3>دفعات المتدربين للنادي</h3></>}
       {data.payments.length ? <ul className="statement-list money">{data.payments.map(p => <li key={p.id}>
         <span><b>{p.trainee ?? p.title}</b>
-          <small>{p.course ? `${p.course} · ` : ""}{new Date(p.at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })}
+          <small>{p.course ? `${p.course} · ` : ""}{new Date(p.at).toLocaleDateString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus" })}
             {p.receivedIn ? ` · استُلمت في ${p.receivedIn}` : ""}{p.method ? ` (${methods[p.method] ?? p.method})` : ""}{p.receivedBy ? ` · سجّلها ${p.receivedBy}` : ""}</small></span>
         <em className={p.direction === "expense" ? "out" : "in"}>{p.direction === "expense" ? "−" : "+"}{money(p.amount)}</em>
       </li>)}</ul> : <p className="muted">ما في دفعات بهالفترة.</p>}
       {data.payouts.length > 0 && <><h3>اللي استلمته من النادي</h3><ul className="statement-list">{data.payouts.map((p, i) => <li key={p.paid_at + i}>
-        <span><b>{money(p.amount)}</b><small>{new Date(p.paid_at).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" })} · {p.method}{p.note ? ` · ${p.note}` : ""}</small></span></li>)}</ul></>}
+        <span><b>{money(p.amount)}</b><small>{new Date(p.paid_at).toLocaleDateString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus" })} · {p.method}{p.note ? ` · ${p.note}` : ""}</small></span></li>)}</ul></>}
       {data.salaries.length > 0 && <><h3>الرواتب</h3><ul className="statement-list">{data.salaries.map(s => <li key={s.month}>
-        <span><b>راتب {s.month?.slice(0, 7)}</b><small>{s.paidAt ? new Date(s.paidAt).toLocaleDateString("ar-SY", { timeZone: "Asia/Damascus" }) : ""}</small></span><em className="in">{money(s.amount)}</em></li>)}</ul></>}
+        <span><b>راتب {s.month?.slice(0, 7)}</b><small>{s.paidAt ? new Date(s.paidAt).toLocaleDateString("ar-SY-u-nu-latn", { timeZone: "Asia/Damascus" }) : ""}</small></span><em className="in">{money(s.amount)}</em></li>)}</ul></>}
     </article>}
   </section>;
 }

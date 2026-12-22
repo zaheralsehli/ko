@@ -214,7 +214,7 @@ export function PersonArchive({ type, id }: { type: "member" | "staff"; id: stri
       <h3>الحركات المالية</h3>
       <div className="finance-mini-grid person-money"><span>المقبوض منه / الداخل<b>{money(data.finance.income)}</b></span><span>المصروف له<b>{money(data.finance.expense)}</b></span></div>
       {data.finance.vouchers.length ? <div className="voucher-cards">{data.finance.vouchers.map(v => <Link key={v.id} href={`/dashboard/finance/vouchers/${v.id}`} className={`voucher-card ${v.direction}`}>
-        <span><b>{v.title}</b><small>{v.voucher_number} · {new Date(v.occurred_at).toLocaleDateString("ar-SY")} · {categoryLabels[v.category] ?? v.category}</small></span>
+        <span><b>{v.title}</b><small>{v.voucher_number} · {new Date(v.occurred_at).toLocaleDateString("ar-SY-u-nu-latn")} · {categoryLabels[v.category] ?? v.category}</small></span>
         <strong>{v.direction === "expense" ? "−" : "+"}{money(v.amount)}</strong>
       </Link>)}</div> : <p className="muted">لا توجد حركات مالية مرتبطة بهذا الشخص.</p>}
     </article>}

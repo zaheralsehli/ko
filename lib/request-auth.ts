@@ -1,4 +1,4 @@
-import { currentUser } from "./supabase-auth";
+import { sessionUser } from "./account-session";
 import { supabaseRest } from "./supabase-rest";
 
 export type AppRole = "admin" | "coach" | "investor" | "customer";
@@ -16,18 +16,10 @@ export function canSeeStaff(session: SessionProfile, id: unknown) {
   return session.staffScope === null || (typeof id === "string" && session.staffScope.includes(id));
 }
 
-function accessToken(request: Request) {
-  const raw = request.headers.get("cookie")?.match(/(?:^|;\s*)nadiak_access_token=([^;]+)/)?.[1];
-  return raw ? decodeURIComponent(raw) : null;
-}
-
 export async function getSessionProfile(request: Request): Promise<SessionProfile | null> {
   try {
-    const token = accessToken(request);
-    if (!token) return null;
-    const userResponse = await currentUser(token);
-    if (!userResponse.ok) return null;
-    const user = await userResponse.json() as { id: string; email?: string };
+    const user = await sessionUser(request);
+    if (!user) return null;
     const profileResponse = await supabaseRest(`profiles?select=id,full_name,role,staff_id,member_id,active&id=eq.${user.id}&limit=1`);
     if (!profileResponse.ok) return null;
     const [profile] = await profileResponse.json() as Array<{ id: string; full_name: string; role: AppRole; staff_id: string | null; member_id: string | null; active: boolean }>;
