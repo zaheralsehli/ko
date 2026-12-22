@@ -1,10 +1,11 @@
+import { phoneDigits } from "@/lib/club-whatsapp.mjs";
 import {requireBilling,outsideDepartment} from "@/lib/request-auth";
 import {assertWriteAccess,supabaseRest} from "@/lib/supabase-rest";
 import {isUuid} from "@/lib/api-utils";
 import {clubDate,isCalendarDate} from "@/lib/club-date";
 
 function number(value:string){
-  return value.trim().replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[ ()-]/g,"");
+  return phoneDigits(value).replace(/[ ()-]/g,"");
 }
 export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){
   const auth=await requireBilling(request);

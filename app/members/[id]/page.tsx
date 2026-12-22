@@ -9,6 +9,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
+import { phoneDigits } from "@/lib/club-whatsapp.mjs";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
 import { PersonArchive, PersonAvatar } from "@/app/_components/person-archive";
 import { TraineeAccountCard } from "@/app/_components/trainee-account-card";
@@ -106,7 +107,7 @@ export default function MemberProfile() {
   return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
     <div className="profile-hero">
       <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
-      <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · {m.phone || "لا يوجد هاتف"} · {frozen ? "مجمّد حتى " + m.resume_on : m.membership_status}</p></div>
+      <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · <bdi dir="ltr">{phoneDigits(m.phone) || "لا يوجد هاتف"}</bdi> · {frozen ? "مجمّد حتى " + m.resume_on : m.membership_status}</p></div>
       <div className="profile-actions">
         {data.canManageBilling && !frozen && m.renewal_date && ["نشط","منتهي"].includes(m.membership_status) && <ClubMessage memberId={id} renewal={m.renewal_date} />}<Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
@@ -122,8 +123,8 @@ export default function MemberProfile() {
     {(tab === 0 || (created && !current && tab === 2)) && <TraineeAccountCard memberId={id} name={m.full_name} />}
     {tab === 0 && <section className="split-grid">
       <div><RecordList title="بيانات المتدرب" rows={[
-        { a: "الجوال", b:m.phone||"—" },
-        { a: "واتساب", b: m.whatsapp || m.phone || "—" },
+        { a: "الجوال", b:phoneDigits(m.phone)||"—" },
+        { a: "واتساب", b: phoneDigits(m.whatsapp || m.phone) || "—" },
         { a: "الكابتن", b: m.assigned_coach?.full_name || "غير محدد" },
         { a: "الأهداف", b: m.goals || "لم تسجل" },
         { a: "تاريخ الانضمام", b: m.join_date || "—" },
@@ -135,8 +136,8 @@ export default function MemberProfile() {
           const fields=Object.fromEntries(new FormData(event.currentTarget));
           void save(`/api/members/${id}/contact`,{...fields,old:{phone:m.phone,whatsapp:m.whatsapp,goals:m.goals,join_date:m.join_date}},"تم تحديث بيانات المتدرب.");
         }}>
-          <label>رقم الجوال<input type="tel" dir="ltr" name="phone" defaultValue={m.phone??""} maxLength={30}/></label>
-          <label>واتساب إذا كان مختلفاً<input type="tel" dir="ltr" name="whatsapp" defaultValue={m.whatsapp===m.phone?"":m.whatsapp??""} maxLength={30} placeholder="يُستخدم رقم الجوال تلقائياً"/></label>
+          <label>رقم الجوال<input type="tel" dir="ltr" name="phone" defaultValue={phoneDigits(m.phone)} maxLength={30}/></label>
+          <label>واتساب إذا كان مختلفاً<input type="tel" dir="ltr" name="whatsapp" defaultValue={m.whatsapp===m.phone?"":phoneDigits(m.whatsapp)} maxLength={30} placeholder="يُستخدم رقم الجوال تلقائياً"/></label>
           <label>الأهداف<textarea name="goals" defaultValue={m.goals??""} maxLength={500}/></label>
           <label>تاريخ الانضمام<input name="join_date" type="date" defaultValue={m.join_date} required max={clubDate()}/></label>
           <small>لتغيير الكابتن استخدم النقل من الاشتراكات. تغيير رقم واتساب يستلزم موافقة جديدة للرسائل التلقائية.</small>

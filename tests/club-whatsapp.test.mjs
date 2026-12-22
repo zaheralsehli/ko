@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whatsappLink, whatsappNumber, receiptMessage, renewalMessage } from '../lib/club-whatsapp.mjs';
+import { phoneDigits, phoneVariants, whatsappLink, whatsappNumber, receiptMessage, renewalMessage } from '../lib/club-whatsapp.mjs';
 
 const m = {id:'m', full_name:'نور & علي', renewal_date:'2026-12-17', membership_status:'نشط'};
 const p = {id:'p', invoice_number:'PAY-1', member_id:'m', invoice_id:'i', currency:'SYP', amount:400, method:'نقدي'};
@@ -37,4 +37,14 @@ test('renewal before, on and after due date',()=>{
 test('no reminder after renewal, during freeze or for pending payment',()=>{
   for(const change of [{resume_on:'2026-12-19'},{renewal_date:'2027-01-17'},{membership_status:'بانتظار الدفع'}])
     assert.equal(renewalMessage({...m,...change},today,today),'');
+});
+
+test('legacy member phone digits display, search and link consistently',()=>{
+  const forms = ['0947823402','٠٩٤٧٨٢٣٤٠٢','۰۹۴۷۸۲۳۴۰۲'];
+  for(const value of [...forms,'٠9۴٧8٢3402']){
+    assert.equal(phoneDigits(value),forms[0]);
+    assert.ok(forms.every(n=>phoneVariants(value).includes(n)));
+    assert.equal(new URL(whatsappLink(value,'مرحبا')).pathname,'/963947823402');
+  }
+  assert.equal(phoneDigits(null),'');
 });
