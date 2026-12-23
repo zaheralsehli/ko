@@ -1,4 +1,5 @@
 "use client";
+import { ClassBreaks } from "@/app/_components/class-breaks";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export default function TraineeHome() {
       <img src="/ko-mark.png" alt="KO" width="40" height="40" />
       <div><b>{m.full_name}</b><small>{m.login_username ?? m.member_code}</small></div>
       <button type="button" onClick={logout}>خروج</button>
-    </header>
+    </header><ClassBreaks/>
 
     <section className={`trainee-status ${m.resume_on ? "ending" : sub ? (sub.daysLeft <= 5 ? "ending" : "active") : "expired"}`}>
       {m.resume_on ? <><b>اشتراكك مجمّد</b><span>العودة يوم {m.resume_on}</span></> : sub ? <>

@@ -1,4 +1,5 @@
 "use client";
+import { ClassBreaks } from "@/app/_components/class-breaks";
 import { visibleNavigation } from "@/lib/booking-navigation";
 import { useClubNavigation } from "./club-navigation";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export function AdminShell({ title, subtitle, children, action, active }: { titl
         <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 5h18M3 12h18M9 19h12"/></svg>
       </button>
       <strong className="ko-mobile-title">{title}</strong>
-      <Link className="topbar-logo" href={home} aria-label="KO Fighters"><img src="/ko-mark.png" alt="" width="36" height="36" /></Link><Link className="portal-link" href={home}>لوحة إدارة KO</Link><div className="date-chip">المبالغ بالليرة السورية الجديدة</div></header><div className="content data-content"><section className="page-heading"><div><p className="eyebrow">نادي KO · إدارة النادي</p><h1>{title}</h1>{subtitle && <p className="subhead">{subtitle}</p>}</div>{(viewer?.role === "admin" || active !== "/coaches" && active !== "/users") && action}</section>{children}</div></section>
+      <Link className="topbar-logo" href={home} aria-label="KO Fighters"><img src="/ko-mark.png" alt="" width="36" height="36" /></Link><Link className="portal-link" href={home}>لوحة إدارة KO</Link><div className="date-chip">المبالغ بالليرة السورية الجديدة</div></header><div className="content data-content"><section className="page-heading"><div><p className="eyebrow">نادي KO · إدارة النادي</p><h1>{title}</h1>{subtitle && <p className="subhead">{subtitle}</p>}</div>{(viewer?.role === "admin" || active !== "/coaches" && active !== "/users") && action}</section>{viewer && (viewer.role==="coach"||viewer.role==="admin")&&<ClassBreaks manage={active==="/portal/admin"||active==="/dashboard/today"||active==="/dashboard/courses"}/>}{children}</div></section>
     {menuOpen && <button type="button" className="mobile-scrim" tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />}
   </main>;
 }
