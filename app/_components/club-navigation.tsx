@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 
 type Viewer = {
   role: "admin" | "investor" | "coach" | "customer";
@@ -14,6 +14,7 @@ type Viewer = {
 };
 type Navigation = {
   viewer: Viewer | null;
+  goBack: () => void;
   menuOpen: boolean;
   setMenuOpen: Dispatch<SetStateAction<boolean>>;
 };
@@ -35,6 +36,26 @@ export function ClubNavigation({children}: {children: ReactNode}) {
 function ClubSession({path, children}: {path:string; children:ReactNode}) {
   const router = useRouter();
   const [viewer,setViewer] = useState<Viewer | null>(null);
+  // Keep only pages visited within this authenticated club session.
+  const trail = useRef<string[]>([]);
+  useEffect(() => {
+    const url = path + window.location.search;
+    const pages = trail.current;
+    const index = pages.findIndex(item => item.split("?")[0] === path);
+    if (index >= 0) pages.splice(index);
+    pages.push(url);
+    if (pages.length > 60) pages.shift();
+  }, [path]);
+  function goBack() {
+    if (menuOpen) { setMenuOpen(false); return; }
+    const previous = trail.current.at(-2);
+    const home = viewer ? "/portal/" + viewer.role : "/members";
+    const parent = ["/members","/coaches","/dashboard/finance","/dashboard/courses","/store"].find(base => path.startsWith(base + "/"));
+    const destination = previous || parent || home;
+    if (destination.split("?")[0] === path) { window.scrollTo({top:0}); return; }
+    if (!previous) trail.current = [];
+    router.replace(destination);
+  }
   const [failed,setFailed] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
   useEffect(() => {
@@ -75,7 +96,7 @@ function ClubSession({path, children}: {path:string; children:ReactNode}) {
   if (failed && !viewer) return <main className="portal-loading">
     تعذّر تحميل الحساب. <button className="secondary-button" onClick={()=>window.location.reload()}>إعادة المحاولة</button>
   </main>;
-  return <NavigationContext.Provider value={{viewer,menuOpen,setMenuOpen}}>
+  return <NavigationContext.Provider value={{viewer,menuOpen,setMenuOpen,goBack}}>
     {children}
     {viewer && viewer.role !== "customer" && <MobileTabs viewer={viewer} path={path} />}
   </NavigationContext.Provider>;

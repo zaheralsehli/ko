@@ -25,7 +25,7 @@ function MenuIcon({href}:{href:string}){
   return <svg className="ko-menu-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={menuPaths[href]??"M17 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0M4 21a8 6 0 0 1 16 0"}/></svg>;
 }
 export function AdminShell({ title, subtitle, children, action, active }: { title: string; subtitle?: string; children: ReactNode; action?: ReactNode; active?: string }) {
-  const { viewer,menuOpen,setMenuOpen } = useClubNavigation();
+  const { viewer,menuOpen,setMenuOpen,goBack } = useClubNavigation();
   const home = viewer ? "/portal/" + viewer.role : "/login";
   const fullView = viewer?.role === "admin" || viewer?.role === "investor";
   const pathname = usePathname();
@@ -76,6 +76,10 @@ export function AdminShell({ title, subtitle, children, action, active }: { titl
         <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 5h18M3 12h18M9 19h12"/></svg>
       </button>
       <strong className="ko-mobile-title">{title}</strong>
+      <button type="button" className="ko-back" onClick={goBack} aria-label="رجوع">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+        رجوع
+      </button>
       <Link className="topbar-logo" href={home} aria-label="KO Fighters"><img src="/ko-mark.png" alt="" width="36" height="36" /></Link><Link className="portal-link" href={home}>لوحة إدارة KO</Link><div className="date-chip">المبالغ بالليرة السورية الجديدة</div></header><div className="content data-content"><section className="page-heading"><div><p className="eyebrow">نادي KO · إدارة النادي</p><h1>{title}</h1>{subtitle && <p className="subhead">{subtitle}</p>}</div>{(viewer?.role === "admin" || active !== "/coaches" && active !== "/users") && action}</section>{viewer && (viewer.role==="coach"||viewer.role==="admin")&&<ClassBreaks manage={active==="/portal/admin"||active==="/dashboard/today"||active==="/dashboard/courses"}/>}{children}</div></section>
     {menuOpen && <button type="button" className="mobile-scrim" tabIndex={-1} aria-hidden="true" onClick={() => setMenuOpen(false)} />}
   </main>;
