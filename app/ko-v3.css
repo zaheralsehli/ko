@@ -381,3 +381,12 @@
   .ko-dashboard .topbar { position:sticky; top:0; z-index:40; }
 }
 @media print { .ko-dashboard .topbar .ko-back { display:none; } }
+
+.ko-dashboard .data-table a.ko-complete-member {
+  display: inline-flex; margin-block-start: 6px; min-height: 44px;
+  padding: 8px 12px; background: #75531e; color: #fff; white-space: nowrap;
+  align-items: center; border-radius: 10px;
+}
+.ko-first-form { scroll-margin-top: calc(88px + env(safe-area-inset-top)); outline: none; }
+.ko-first-form > p { margin: 0 0 10px; font-size: 15px; }
+.ko-first-form .data-form { max-width: 680px; }

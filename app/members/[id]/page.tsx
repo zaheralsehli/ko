@@ -7,7 +7,8 @@ import { MembershipTerm } from "@/app/_components/membership-term";
 import { ClubMessage } from "@/app/_components/club-message";
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { AdminShell, EmptyState, ErrorState, LoadingState, money } from "@/app/_components/admin-shell";
 import { phoneDigits } from "@/lib/club-whatsapp.mjs";
 import { WhatsAppAction } from "@/app/_components/whatsapp-action";
@@ -25,11 +26,16 @@ const tabs = ["نظرة عامة", "الأرشيف والبطولات", "الا�
 const paymentMethods = ["نقدي", "تحويل بنكي", "محفظة إلكترونية"];
 
 export default function MemberProfile() {
+  return <Suspense fallback={<LoadingState />}><MemberProfileContent /></Suspense>;
+}
+
+function MemberProfileContent() {
+  const params = useSearchParams();
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "subscription" ? 2 : 0);
-  const [created] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("created") === "1");
+  const [tab, setTab] = useState(() => params.get("tab") === "subscription" ? 2 : 0);
+  const [created] = useState(() => params.get("created") === "1");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [receipt, setReceipt] = useState("");
@@ -96,6 +102,17 @@ export default function MemberProfile() {
     void save(`/api/members/${id}/records`, { ...fields, kind }, "تم حفظ السجل.");
   }
 
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (notice && !saving && tab===2) feedback.current?.scrollIntoView({block:"center"}); }, [notice,saving,tab]);
+  const firstForm = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loading || tab !== 2 || !firstForm.current) return;
+    const frame = requestAnimationFrame(() => {
+      firstForm.current?.focus({preventScroll:true});
+      firstForm.current?.scrollIntoView({block:"start"});
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, tab, id]);
   if (loading) return <AdminShell title="ملف المتدرب" active="/members"><LoadingState /></AdminShell>;
   if (!data) return <AdminShell title="ملف المتدرب" active="/members"><ErrorState message="تعذر تحميل الملف أو لا تملك صلاحية الوصول إليه." /></AdminShell>;
   const m = data.member;
@@ -105,16 +122,34 @@ export default function MemberProfile() {
   const invoice = data.invoices.find(row => row.id === selectedInvoice && row.amountDue > 0);
   const payment = data.payments.find(row => row.id === selectedPayment);
 
+  const initial = data.canManageBilling && !frozen && !current && m.membership_status==="مبدئي";
+  const subscriptionForm = data.canManageBilling && !frozen && (course ? <article className="panel">
+        <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
+        <form className="data-form" onSubmit={renew}>
+          <label>الدورة<select name="courseId" value={course.id} onChange={event => setSelectedCourse(event.target.value)}>
+            {data.courses.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select></label>
+          <MembershipTerm key={course.id + ":" + m.renewal_date}
+            renewal={m.renewal_date ?? null} price={course.monthly_price} initial={m.discount_percent}>
+          <PaymentMethod /></MembershipTerm>
+          <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>
+        </form>
+      </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />);
   if(m.archived_at)return <AdminShell title="متدرب مؤرشف" active="/members"><article className="panel"><h2>{m.full_name}</h2><Manage id={id} action="restore"/><Link href="/members">رجوع للقائمة</Link></article></AdminShell>;
   return <AdminShell title="ملف المتدرب" subtitle="الاشتراكات والحضور والفواتير" active="/members">
     <div className="profile-hero">
       <PersonAvatar src={m.avatar_url} name={m.full_name} size={56} />
       <div><h2>{m.full_name}</h2><p>{m.member_code || "—"} · <bdi dir="ltr">{phoneDigits(m.phone) || "لا يوجد هاتف"}</bdi> · {frozen ? "مجمّد حتى " + m.resume_on : m.membership_status}</p></div>
       <div className="profile-actions">
+        {initial && tab!==2 && <button type="button" className="primary-button" onClick={()=>setTab(2)}>إكمال الاشتراك</button>}
         {data.canManageBilling && !frozen && m.renewal_date && ["نشط","منتهي"].includes(m.membership_status) && <ClubMessage memberId={id} renewal={m.renewal_date} />}<Link className="secondary-button" href="/members">رجوع للقائمة</Link></div>
     </div>
     {tab===0&&data.canManageBilling&&<article className="panel"><Manage id={id} action="archive"/>{data.isAdmin&&<Manage id={id} action="delete" code={m.member_code||m.full_name}/>}</article>}
-    {notice && <div className="notice" role="status">{notice} {receipt && data.canManageBilling && <ClubMessage memberId={id} paymentId={receipt} />}</div>}
+    {notice && <div ref={feedback} className="notice" role="status">{notice} {receipt && data.canManageBilling && <ClubMessage memberId={id} paymentId={receipt} />}</div>}
+    {initial && tab===2 && <div className="ko-first-form" tabIndex={-1} ref={firstForm} aria-label="تسجيل أول اشتراك">
+      <p>{created ? "تم حفظ ملف " : "ملف "}<strong>{m.full_name}</strong> · أكمل الاشتراك لتسجيل الدورة وموعد التجديد.</p>
+      {subscriptionForm}
+    </div>}
     <section className="data-grid">
       <Stat label="الدورة الحالية" value={current?.courses?.name || "لا يوجد اشتراك"} detail={current?.courses?.monthly_price ? money(current.courses.monthly_price) : ""} />
       <Stat label="موعد التجديد" value={m.renewal_date || "—"} detail={current?.courses?.schedule || m.training_schedule} />
@@ -122,7 +157,7 @@ export default function MemberProfile() {
     </section>
     <div className="profile-tabs-data">{tabs.map((label, index) => <button key={label} className={tab === index ? "active" : ""} onClick={() => setTab(index)}>{label}</button>)}</div>
     {tab === 1 && <PersonArchive type="member" id={id} />}
-    {(tab === 0 || (created && !current && tab === 2)) && <TraineeAccountCard memberId={id} name={m.full_name} />}
+    {(tab === 0 || (created && tab === 2)) && <TraineeAccountCard memberId={id} name={m.full_name} />}
     {tab === 0 && <section className="split-grid">
       <div><RecordList title="بيانات المتدرب" rows={[
         { a: "الجوال", b:phoneDigits(m.phone)||"—" },
@@ -193,18 +228,7 @@ export default function MemberProfile() {
           </form>:<p>لا يوجد موعد بديل لدى هذا الكابتن.</p>}
         </article>;
       })}
-      {data.canManageBilling && !frozen && (course ? <article className="panel">
-        <h2>{current ? "اشتراك أو تجديد" : "تسجيل أول اشتراك"}</h2>
-        <form className="data-form" onSubmit={renew}>
-          <label>الدورة<select name="courseId" value={course.id} onChange={event => setSelectedCourse(event.target.value)}>
-            {data.courses.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-          </select></label>
-          <MembershipTerm key={course.id + ":" + m.renewal_date}
-            renewal={m.renewal_date ?? null} price={course.monthly_price} initial={m.discount_percent}>
-          <PaymentMethod /></MembershipTerm>
-          <button className="primary-button" disabled={saving}>{saving ? "جارِ الحفظ…" : "حفظ الاشتراك"}</button>
-        </form>
-      </article> : <EmptyState title="لا توجد دورات نشطة" detail="أضف دورة نشطة لتسجيل اشتراك." />)}
+      {!initial && subscriptionForm}
     </section>}
     {tab === 3 && <RecordList title="سجل الحضور" rows={data.attendance.map(a => ({ a: a.courses?.name || "حصة", b: `${new Date(a.attended_at).toLocaleDateString("ar-SY-u-nu-latn")} · ${a.status}` }))} />}
     {tab === 4 && <section className="split-grid">
